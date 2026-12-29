@@ -1,1 +1,0 @@
-{"version":"0.0.1","configurations":[{"name":"dm","runtimeExecutable":"python","runtimeArgs":["programa/server.py"],"port":5320}]}
