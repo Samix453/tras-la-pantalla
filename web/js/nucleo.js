@@ -295,7 +295,7 @@ export function clean(html) {
       if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|SVG|MATH|TITLE|META|LINK)$/i.test(c.tagName)) { c.remove(); continue; }
       walk(c);
       if (!TAGS.has(c.tagName)) { c.replaceWith(...c.childNodes); continue; }
-      const st = CSS.map(p => [p, c.style.getPropertyValue(p)]).filter(x => x[1] && !/url|expression/i.test(x[1]));
+      const st = CSS.map(p => [p, c.style.getPropertyValue(p)]).filter(x => x[1] && x[1] !== '1.05rem' && !/url|expression/i.test(x[1]));
       for (const a of [...c.attributes]) {
         const v = a.value;
         const ok = a.name === 'href' ? /^(https?:|mailto:|#)/i.test(v) : a.name === 'src' ? /^(https?:|\/archivos\/|data:image\/(png|jpe?g|gif|webp))/i.test(v)
@@ -309,7 +309,7 @@ export function clean(html) {
     }
   };
   walk(doc.body);
-  return doc.body.innerHTML;
+  return doc.body.innerHTML.replaceAll('\u2063', '');
 }
 
 // ----------------------------------------------- referencias entre elementos

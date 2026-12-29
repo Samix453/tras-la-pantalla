@@ -6,7 +6,7 @@ export const TEMAS = {
   Cardenillo: ['#0f1514', '#161e1c', '#202b28', '#33423d', '#e9ebe2', '#a3b0a8', '#6fc2a8', '#e0705a'],
   Lacre: ['#17100f', '#211716', '#2e201e', '#4a3431', '#f0e6de', '#b9a59c', '#e5b562', '#ee6a5a'],
   Abismo: ['#0c121b', '#131b27', '#1c2736', '#2e3d52', '#e4eaf2', '#9dacc0', '#7db4ee', '#f08a6c'],
-  Belladona: ['#130f19', '#1c1625', '#281f35', '#413454', '#ece6f2', '#aea2bd', '#c6a4f0', '#a9cf6b'],
+  Belladona: ['#130f19', '#1c1625', '#281f35', '#413454', '#ece6f2', '#aea2bd', '#c6a4f0', '#ff7a8a'],
   Musgo: ['#12140d', '#1a1d13', '#262a1b', '#3e4430', '#eceadb', '#aeb098', '#b5c95a', '#ea7d4e'],
   Hierro: ['#121212', '#1b1b1c', '#282829', '#414143', '#eeeeec', '#adadab', '#d9d9d4', '#ee6055'],
   Contraste: ['#000000', '#0b0b0b', '#1b1b1b', '#7a7a7a', '#ffffff', '#dadada', '#ffe14d', '#ff8370'],

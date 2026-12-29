@@ -138,7 +138,7 @@ function makeGrid(sheet, more) {
     b = [...a]; mark(); const k = refName(...a), td = tds[a[0]][a[1]];
     const i = h('input.celda', { type: 'text', autocomplete: 'off', spellcheck: 'false', 'aria-label': k, list: 'formulas', value: first ?? cell(k)?.v ?? '' });
     Object.assign(i.style, { left: td.offsetLeft + 'px', top: td.offsetTop + 'px', minWidth: td.offsetWidth + 'px', height: td.offsetHeight + 'px' });
-    editing = { i, k }; wrap.append(i); i.focus(); i.setSelectionRange(i.value.length, i.value.length); if (first?.endsWith('()')) i.setSelectionRange(first.length - 1, first.length - 1);
+    editing = { i, k }; wrap.append(i); i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); if (first?.endsWith('()')) i.setSelectionRange(first.length - 1, first.length - 1);
     const fit = () => { i.style.width = Math.max(td.offsetWidth, i.value.length * 10 + 24) + 'px'; bar.value = i.value; }; fit(); i.oninput = fit;
     i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); done(true); move(e.shiftKey ? -1 : 1, 0); } else if (e.key === 'Tab') { e.preventDefault(); done(true); move(0, e.shiftKey ? -1 : 1); } else if (e.key === 'Escape') done(false); };
     i.onblur = () => done(true);
@@ -185,6 +185,7 @@ function makeGrid(sheet, more) {
     if (k === 'Enter') { e.preventDefault(); return move(e.shiftKey ? -1 : 1, 0); } if (k === 'Tab') { e.preventDefault(); return move(0, e.shiftKey ? -1 : 1); } if (k === 'Home') { e.preventDefault(); b = [c ? 0 : b[0], 0]; if (!e.shiftKey) a = [...b]; return mark(true); }
     if (k === 'F2') { e.preventDefault(); return edit(); } if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); return act(() => { each(x => cell(x) && put(x, '')); paint(); }); }
     if (c) { const f = { z: () => time(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo), y: () => time(redo, undo), b: () => flip('b'), i: () => flip('i'), a: () => { a = [0, 0]; b = [tds.length - 1, tds[0].length - 1]; mark(); } }[k.toLowerCase()]; if (f) { e.preventDefault(); f(); } return; }
+    if (k === 'Dead') return edit(''); // tilde: la letra llega después, ya dentro de la celda
     if (k.length === 1 && !e.altKey) { e.preventDefault(); edit(k); }
   };
   const el = h('div.calculo', tools, h('div.par.linea-f', at, bar), wrap, tabsBox, hint);

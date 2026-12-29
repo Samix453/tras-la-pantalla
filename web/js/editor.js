@@ -10,7 +10,8 @@ const BLOCKS = [['p', 'Texto'], ['h1', 'Título 1'], ['h2', 'Título 2'], ['h3',
 
 export function richEditor(html, onchange, { small = false, ph = '', tools = [] } = {}) {
   const ed = h('div.texto', { contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': ph || 'Texto', 'data-ph': ph, spellcheck: 'true', lang: 'es' });
-  ed.innerHTML = clean(html);
+  ed.innerHTML = clean(html) || '<p><br></p>';
+  ed.addEventListener('focus', () => run('defaultParagraphSeparator', 'p'));
   $$('a.wl', ed).forEach(a => { const t = deref(a.dataset.ref); if (t) a.textContent = t.name; else a.classList.add('roto'); a.contentEditable = 'false'; });
   const put = debounce(() => onchange(blankish() ? '' : clean(ed.innerHTML)), 200);
   const blankish = () => !ed.textContent.trim() && !$('img,table,hr,input', ed);
@@ -22,8 +23,20 @@ export function richEditor(html, onchange, { small = false, ph = '', tools = [] 
   const sel = () => { const s = getSelection(); return s.rangeCount && ed.contains(s.anchorNode) ? s : null; };
   const keep = () => { const s = sel(); if (s) range = s.getRangeAt(0).cloneRange(); };
   const back = () => { ed.focus({ preventScroll: true }); if (range) { const s = getSelection(); s.removeAllRanges(); s.addRange(range); } };
-  const cmd = (c, v) => { back(); run('styleWithCSS', true); run(c, v); changed(); keep(); sync(); };
-  const insert = x => cmd('insertHTML', x);
+  const cmd = (c, v) => { back(); run('styleWithCSS', true); run(c, v); lift(); changed(); keep(); sync(); };
+  // Chrome mete listas y citas dentro del párrafo; al volver a abrir quedarían huecos
+  const lift = () => {
+    const bad = $$('p > ul, p > ol, p > blockquote, p > table, p > details, p > hr', ed); if (!bad.length) return;
+    const s = getSelection(), n = s.anchorNode, o = s.anchorOffset;
+    for (const x of bad) { const p = x.parentElement; p.before(x); if (!p.textContent && !$('img,br', p)) p.remove(); }
+    if (n?.isConnected && ed.contains(n)) { s.collapse(n, Math.min(o, n.length ?? n.childNodes.length)); keep(); }
+  };
+  const HERE = '\u2063'; // marca donde queda el cursor; clean() la quita
+  const insert = x => {
+    cmd('insertHTML', x); if (!x.includes(HERE)) return;
+    const w = document.createTreeWalker(ed, 4);
+    while (w.nextNode()) { const i = w.currentNode.data.indexOf(HERE); if (i >= 0) { range = document.createRange(); range.setStart(w.currentNode, i); range.setEnd(w.currentNode, i + 1); return back(); } }
+  };
   const up = q => { let n = sel()?.anchorNode; n = n?.nodeType === 3 ? n.parentElement : n; const r = n?.closest?.(q); return r && ed.contains(r) && r !== ed ? r : null; };
 
   // barra
@@ -41,11 +54,11 @@ export function richEditor(html, onchange, { small = false, ph = '', tools = [] 
   }, { 'aria-label': 'Tamaño' });
   const color = (c, label, ic) => B(ic, label, e => { keep(); menu(e.currentTarget, [h('div.colores', COLORS.map(([n, x]) => h('button', { type: 'button', 'data-cierra': '', 'aria-label': n, title: n, style: { background: x }, onclick: () => { cmd(c, c === 'foreColor' ? x : x + '55'); } })), h('input', { type: 'color', 'aria-label': 'Otro color', onchange: ev => cmd(c, ev.target.value) })), { label: 'Quitar', icon: 'x', run: () => cmd(c, c === 'foreColor' ? 'inherit' : 'transparent') }]); });
   const inserts = () => [
-    { label: 'Leer en voz alta', icon: 'mesa', run: () => insert('<blockquote class="leer"><p>' + (sel()?.toString() ? esc(sel().toString()) : '<br>') + '</p></blockquote><p><br></p>') },
-    { label: 'Secreto plegado', icon: 'ojono', run: () => insert('<details class="secreto" open><summary>Secreto</summary><p><br></p></details><p><br></p>') },
+    { label: 'Leer en voz alta', icon: 'mesa', run: () => insert('<blockquote class="leer"><p>' + (sel()?.toString() ? esc(sel().toString()) : HERE) + '</p></blockquote><p><br></p>') },
+    { label: 'Secreto plegado', icon: 'ojono', run: () => insert(`<details class="secreto" open><summary>Secreto</summary><p>${HERE}</p></details><p><br></p>`) },
     { label: 'Lista de tareas', icon: 'ok', run: task }, { label: 'Tabla', icon: 'hojas', run: table }, { label: 'Imagen', icon: 'imagen', run: image }, { label: 'Línea', icon: 'menos', run: () => insert('<hr><p><br></p>') }, { label: 'Salto de página', icon: 'documentos', run: () => insert('<hr class="salto"><p><br></p>') },
   ];
-  const task = () => insert('<ul class="tareas"><li><input type="checkbox" contenteditable="false">&nbsp;</li></ul>');
+  const task = () => insert('<ul class="tareas"><li><input type="checkbox" contenteditable="false">&nbsp;' + HERE + '</li></ul>');
   const image = async () => { keep(); try { const f = await pickFile('image/*'); if (f) insert(`<img src="${await upload(f, 2000)}" alt="">`); } catch (e) { oops(e); } };
   const table = async () => { keep(); const v = await ask('Tabla', [{ k: 'c', label: 'Columnas', type: 'number', min: 1, max: 12, value: 3 }, { k: 'r', label: 'Filas', type: 'number', min: 1, max: 60, value: 3 }], 'Insertar'); if (v) insert('<table><tbody>' + ('<tr>' + '<td><br></td>'.repeat(v.c || 1) + '</tr>').repeat(v.r || 1) + '</tbody></table><p><br></p>'); };
   const link = async () => {
@@ -93,7 +106,7 @@ export function richEditor(html, onchange, { small = false, ph = '', tools = [] 
     const eat = () => { const r = document.createRange(); r.setStart(s.anchorNode, s.anchorOffset - cut); r.setEnd(s.anchorNode, s.anchorOffset); range = r; };
     let opts;
     if (m) {
-      const put1 = (ref, name) => { eat(); back(); insert(`<a class="wl" data-ref="${ref}" contenteditable="false">${esc(name)}</a>&nbsp;`); };
+      const put1 = (ref, name) => { eat(); back(); insert(`<a class="wl" data-ref="${ref}">${esc(name)}</a>&nbsp;`); $$('a.wl', ed).forEach(a => { a.contentEditable = 'false'; }); };
       opts = search(q, everything(!!q.trim()), 7).map(r => [r.name, kindOf(r.ref), () => put1(r.ref, r.name)]);
       if (q.trim() && !opts.some(o => norm(o[0]) === norm(q.trim()))) opts.push([`Crear «${q.trim()}»`, '', () => { const x = add('lore', { type: 'PNJ', name: q.trim() }); put1('lore:' + x.id, x.name); }]);
     } else opts = [...BLOCKS.slice(1, 5).map(([t, n]) => [n, '', () => { eat(); back(); run('delete'); format(t); }]), ...inserts().map(i => [i.label, '', () => { eat(); back(); run('delete'); keep(); i.run(); }])].filter(o => norm(o[0]).includes(norm(q)));

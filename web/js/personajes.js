@@ -4,6 +4,7 @@ import { check, dicey, throwDice } from './dados.js';
 import { AB, abilities } from './criaturas.js';
 import { richEditor } from './editor.js';
 import { ties } from './vinculos.js';
+import { spellCard } from './compendio.js';
 
 const NAMES = ['Fuerza', 'Destreza', 'Constitución', 'Inteligencia', 'Sabiduría', 'Carisma'];
 export const SKILLS = [['Acrobacias', 1], ['Arcanos', 3], ['Atletismo', 0], ['Engañar', 5], ['Historia', 3], ['Interpretación', 5], ['Intimidar', 5], ['Investigación', 3], ['Juego de Manos', 1], ['Medicina', 4], ['Naturaleza', 3], ['Percepción', 4], ['Perspicacia', 4], ['Persuasión', 5], ['Religión', 3], ['Sigilo', 1], ['Supervivencia', 4], ['Trato con Animales', 4]];
@@ -81,6 +82,7 @@ let tab = 'Tiradas';
 export function sheet(c, { vitals = true } = {}) {
   const box = h('article.perfil.pj'), n = now(c);
   const put = () => save('chars', c, { quiet: true });
+  const slots = l => Array.from({ length: c.slots?.[l - 1] || 0 }, (_, j) => h('input', { type: 'checkbox', 'aria-label': `Espacio de nivel ${l} gastado`, checked: j < (n.used[l - 1] || 0), onchange: e => { n.used[l - 1] = clamp((n.used[l - 1] || 0) + (e.target.checked ? 1 : -1), 0, c.slots[l - 1]); put(); draw(); } }));
   const draw = () => {
     const T = TABS.filter(([, ok]) => ok === 1 || ok(c));
     if (!T.some(([t]) => t === tab)) tab = 'Tiradas';
@@ -93,15 +95,15 @@ export function sheet(c, { vitals = true } = {}) {
       Rasgos: () => c.features.map(([t, x]) => h('details.rasgo-d', h('summary', t), x.split('\n').map(p => h('p', dicey(p, `${t} · ${c.name}`))))),
       Magia: () => [
         c.spellDc && h('dl.cifras', h('div', h('dt', 'CD'), h('dd', String(c.spellDc))), h('div', h('dt', 'Ataque'), h('dd', check(c.spellAtk || 0, `Conjuro · ${c.name}`)))),
-        c.slots?.some(Boolean) && h('div.espacios', c.slots.map((k, i) => k > 0 && h('div', h('span', `Nivel ${i + 1}`), h('div', Array.from({ length: k }, (_, j) => h('input', { type: 'checkbox', 'aria-label': `Espacio de nivel ${i + 1} gastado`, checked: j < (n.used[i] || 0), onchange: e => { n.used[i] = clamp((n.used[i] || 0) + (e.target.checked ? 1 : -1), 0, k); put(); draw(); } })))))),
-        [...new Set((c.spells || []).map(s => s[0]))].map(l => h('section', h('h2', l ? 'Nivel ' + l : 'Trucos'), h('ul.conjuros', c.spells.filter(s => s[0] === l).map(([, nm]) => { const s = S.srd.spells.find(q => norm(q.name) === norm(nm)); return h('li', s ? h('a', { href: '#/conjuros/' + s.id }, nm) : nm); })))),
+        [...new Set([...(c.spells || []).map(s => s[0]), ...(c.slots || []).flatMap((k, i) => (k ? [i + 1] : []))])].sort((a, b) => a - b).map(l => h('section', h('div.par', h('h2', l ? 'Nivel ' + l : 'Trucos'), l > 0 && slots(l)),
+          h('ul.conjuros', (c.spells || []).filter(s => s[0] === l).map(([, nm]) => { const s = S.srd.spells.find(q => norm(q.name) === norm(nm)); return h('li', s ? h('button.wl', { type: 'button', onclick: () => dialog(s.name, () => spellCard(s)) }, nm) : nm); })))),
       ],
       Equipo: () => [(c.gear?.length > 0 || c.loot) && h('ul', [...(c.gear || []), ...(c.loot || '').split('\n').filter(Boolean)].map(g => h('li', g))), h('dl.prosa', c.langs && h('div', h('dt', 'Idiomas'), h('dd', c.langs)), c.profs?.length > 0 && h('div', h('dt', 'Competencias'), h('dd', c.profs.join('. '))))],
       Historia: () => h('dl.prosa.larga', [c.align && ['Alineamiento', c.align], ...(c.lore || [])].filter(Boolean).map(([k, v]) => h('div', h('dt', k), h('dd', v.split('\n').map(p => h('p', p)))))),
       Notas: () => [ties('chars:' + c.id, draw), richEditor(c.notes, v => { c.notes = v; put(); }, { small: true })],
     }[tab];
     box.replaceChildren(...[
-      h('header', portrait(c, v => { c.img = v; c.imgOwn = !!v; put(); }), h('div', vitals && h('h1', c.name), h('p.linea', [c.race, c.classes, !c.classes && 'Nivel ' + c.level, c.player].filter(Boolean).join(', '))),
+      h('header', vitals && portrait(c, v => { c.img = v; c.imgOwn = !!v; put(); }), h('div', vitals && h('h1', c.name), h('p.linea', [c.race, c.classes, !c.classes && 'Nivel ' + c.level, c.player].filter(Boolean).join(', '))),
         h('div.acciones', c.url && (() => { const b = ib('refrescar', 'Actualizar desde nivel20', () => refresh(c, b)); return b; })(), c.url && h('a.ib', { href: c.url, target: '_blank', rel: 'noopener', title: 'Abrir en nivel20', 'aria-label': 'Abrir en nivel20' }, icon('enlace')),
           ib('puntos', 'Más', e => menu(e.currentTarget, [
             { label: 'Descanso corto', icon: 'corazon', run: () => shortRest(c) }, { label: 'Descanso largo', icon: 'corazon', run: () => longRest([c]) }, null,
