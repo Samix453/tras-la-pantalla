@@ -138,13 +138,31 @@ export function del(coll, id, { undo = true } = {}) {
   if (undo) toast(`${x.name || 'Elemento'}: borrado`, { action: 'Deshacer', run: () => { save(coll, x); ties.forEach(k => save('links', k)); } });
 }
 
+/** Vuelca lo nuevo sobre lo viejo sin cambiar los objetos: quien ya tenga uno en la mano ve lo último. */
+export function into(old, fresh) {
+  if (Array.isArray(old) && Array.isArray(fresh)) { const by = new Map(old.filter(x => x?.id).map(x => [x.id, x])); old.splice(0, old.length, ...fresh.map(x => (x?.id && by.has(x.id) ? into(by.get(x.id), x) : x))); return old; }
+  if (!old || !fresh || typeof old !== 'object' || typeof fresh !== 'object' || Array.isArray(old) !== Array.isArray(fresh)) return fresh;
+  for (const k of Object.keys(old)) if (!(k in fresh)) delete old[k];
+  for (const k of Object.keys(fresh)) old[k] = into(old[k], fresh[k]);
+  return old;
+}
+// Tras un corte (programa cerrado, portátil dormido) puede haber cambios que no llegaron
+async function catchUp() {
+  await flushAll();
+  if (pending.size) return void setTimeout(catchUp, 2500);
+  const c = S.c, [lib, data] = await Promise.all([api('all/_', { method: 'GET' }), c ? api('all/' + c, { method: 'GET' }) : {}]);
+  if (pending.size || S.c !== c || JSON.stringify([lib, data]) === JSON.stringify([S.lib, S.data])) return;
+  S.lib = lib; S.data = data; dispatchEvent(new Event('hashchange'));
+}
 function listen() {
-  const es = new EventSource('/api/events');
+  const es = new EventSource('/api/events'); let opened = false;
+  es.onopen = () => { if (opened) catchUp().catch(console.error); opened = true; };
   es.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.by === ME || (m.c !== '_' && m.c !== S.c)) return;
+    if (pending.has(`${m.c}/${m.coll}/${m.id}`)) return; // lo de aquí es posterior y está a punto de guardarse
     const l = list(m.coll), i = l.findIndex(x => x.id === m.id);
-    if (m.obj) i < 0 ? l.push(m.obj) : (l[i] = m.obj); else if (i >= 0) l.splice(i, 1);
+    if (m.obj) i < 0 ? l.push(m.obj) : into(l[i], m.obj); else if (i >= 0) l.splice(i, 1);
     emit(m.coll, m.id, true);
   };
 }
@@ -155,6 +173,7 @@ export async function boot() {
 }
 export async function openCampaign(id) {
   await flushAll();
+  $$('#avisos .aviso').forEach(t => $('button', t) && t.remove()); // sus «Deshacer» son de la otra partida
   S.data = await api('all/' + id, { method: 'GET' });
   S.c = id;
 }
@@ -255,11 +274,11 @@ export async function upload(file, max = 4096) {
   let blob = file;
   if (file.type !== 'image/gif') {
     const bmp = await createImageBitmap(file).catch(() => { throw new Error('No se puede leer esa imagen'); });
-    if (Math.max(bmp.width, bmp.height) > max || !/png|jpeg|webp/.test(file.type)) {
+    if (Math.max(bmp.width, bmp.height) > max || !/png|jpeg/.test(file.type)) {
       const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), cv = h('canvas');
       cv.width = bmp.width * k; cv.height = bmp.height * k;
       cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
-      blob = await new Promise(r => cv.toBlob(r, 'image/webp', .9));
+      blob = await new Promise(r => cv.toBlob(r, /png|webp/.test(file.type) ? 'image/png' : 'image/jpeg', .9));
     }
   }
   return (await api('file', { body: blob })).url;

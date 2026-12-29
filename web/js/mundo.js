@@ -91,7 +91,8 @@ export async function fromGoogle() {
   } catch (e) { oops(e); }
   t.remove();
 }
-export async function regoogle(coll, x, done) {
+export async function regoogle(coll, x, redraw) {
+  const here = location.hash, done = () => location.hash === here && redraw();
   try {
     const old = structuredClone(x), r = await api('google', { body: { url: x.src } });
     if (r.kind === 'doc') x.body = clean(r.body); else x.tabs = r.tabs;

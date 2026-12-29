@@ -32,6 +32,6 @@ export const TABLAS = [
 const any = a => a[Math.floor(Math.random() * a.length)];
 export function rollTable(t) {
   const fill = (s, d = 0) => d > 4 ? s : s.replace(/\{(\w+)\}/g, (_, k) => k === 'magico' ? any(S.srd.magic).name.toLowerCase() : fill(any(t[k] || PARTES[k] || TABLAS.find(x => x.id === k)?.rows || ['…']), d + 1));
-  const s = fill(any(t.rows)).replace(/(\d+d\d+)(?: × (\d+))?/g, (_, e, k) => roll(e).total * (k || 1));
+  const s = fill(any(t.rows)).replace(/(\d+d\d+(?:\s*[+-]\s*\d+(?!d|\d))?)(?: × (\d+))?/g, (_, e, k) => roll(e).total * (k || 1));
   return s[0].toUpperCase() + s.slice(1);
 }

@@ -40,6 +40,23 @@ class Oficina(unittest.TestCase):
         with self.assertRaises(ValueError):
             oficina.xlsx_to_tabs(b"no es un zip")
 
+    def test_excel_real(self):
+        ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+        z = io.BytesIO()
+        with zipfile.ZipFile(z, "w") as f:
+            f.writestr("xl/workbook.xml", f'<workbook {ns}><sheets><sheet name="H" sheetId="1" r:id="r1"/></sheets></workbook>')
+            f.writestr("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="r1" Target="worksheets/a.xml"/></Relationships>')
+            f.writestr("xl/styles.xml", f'<styleSheet {ns}><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>')
+            f.writestr("xl/worksheets/a.xml", f'<worksheet {ns}><sheetData><row><c r="A1"><v>0.125</v></c><c r="B1" s="1"><v>45291</v></c><c r="C1"><f t="shared" ref="C1:C2" si="0">A1*$A$1</f><v>1</v></c></row>'
+                       '<row><c r="A2"><v>1E-3</v></c><c r="C2"><f t="shared" si="0"/><v>1</v></c></row></sheetData></worksheet>')
+        c = {k: v["v"] for k, v in oficina.xlsx_to_tabs(z.getvalue())[0]["cells"].items()}
+        self.assertEqual(c, {"A1": "0,125", "B1": "31/12/2023", "C1": "=A1*$A$1", "A2": "0,001", "C2": "=A2*$A$1"})
+
+    def test_word_formatos(self):
+        x = zipfile.ZipFile(io.BytesIO(oficina.html_to_docx('<blockquote><p>Lee</p></blockquote><ul><li><p>x</p></li></ul><pre>a\nb</pre><p><span style="text-decoration-line: underline line-through">s</span></p>'))).read("word/document.xml").decode()
+        for k in ('w:val="Quote"', "<w:numPr>", "<w:br/>", "<w:strike/>", '<w:u w:val="single"/>'):
+            self.assertIn(k, x)
+
 
 class Servidor(unittest.TestCase):
     @classmethod

@@ -38,11 +38,11 @@ export const ES = { SUMA: 'SUM', PROMEDIO: 'AVERAGE', MIN: 'MIN', MAX: 'MAX', CO
 export const NAMES = Object.keys(ES).filter(k => k !== 'RCUAD' && k !== 'CONCAT').sort();
 
 function lex(src) {
-  const semi = src.replace(/"[^"]*"/g, '').includes(';'), out = [];
+  const bare = src.replace(/"[^"]*"/g, ''), semi = bare.includes(';') || !/[\wÁÉÍÓÚÑáéíóúñ]\s*\(/.test(bare), out = [];
   const re = new RegExp(`\\s+|"((?:[^"]|"")*)"|(\\d+(?:[.${semi ? ',' : ''}]\\d+)?%?)|(?:'([^']+)'|([\\wÁÉÍÓÚÑáéíóúñ]+))!(\\$?[A-Za-z]{1,2}\\$?\\d+(?::\\$?[A-Za-z]{1,2}\\$?\\d+)?)|(\\$?[A-Za-z]{1,2}\\$?\\d+(?::\\$?[A-Za-z]{1,2}\\$?\\d+)?)(?![\\w(])|([A-Za-zÁÉÍÓÚÑáéíóúñ][\\wÁÉÍÓÚÑáéíóúñ.]*)|(<>|>=|<=|[-+*/^&=<>();,])`, 'y');
   while (re.lastIndex < src.length) {
     const at = re.lastIndex, m = re.exec(src); if (!m) throw new Err('#¿FÓRMULA?');
-    if (m[1] != null) out.push({ k: 's', v: m[1].replaceAll('""', '"') }); else if (m[2]) out.push({ k: 'n', v: toNum(m[2]) }); else if (m[5]) out.push({ k: 'r', v: m[5].toUpperCase(), tab: m[3] || m[4] }); else if (m[6]) out.push({ k: 'r', v: m[6].toUpperCase() }); else if (m[7]) out.push({ k: 'f', v: m[7].toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') }); else if (m[8]) out.push({ k: 'o', v: m[8] === ',' && !semi ? ';' : m[8] });
+    if (m[1] != null) out.push({ k: 's', v: m[1].replaceAll('""', '"') }); else if (m[2]) out.push({ k: 'n', v: parseFloat(m[2].replace(',', '.')) / (m[2].endsWith('%') ? 100 : 1) }); else if (m[5]) out.push({ k: 'r', v: m[5].toUpperCase(), tab: m[3] || m[4] }); else if (m[6]) out.push({ k: 'r', v: m[6].toUpperCase() }); else if (m[7]) out.push({ k: 'f', v: m[7].toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') }); else if (m[8]) out.push({ k: 'o', v: m[8] === ',' && !semi ? ';' : m[8] });
     if (re.lastIndex === at) throw new Err('#¿FÓRMULA?');
   }
   return out;
@@ -64,6 +64,7 @@ function parse(src) {
 /** get(ref, pestaña) devuelve el valor ya calculado de una celda. */
 export function evaluate(src, get) {
   const ev = n => {
+    if (!n) return ''; // argumento que falta
     if ('v' in n) return n.v;
     if (n.ref) { if (!n.ref.includes(':')) return get(n.ref.replaceAll('$', ''), n.tab); const [a, b] = n.ref.split(':').map(parseRef), range = []; for (let r = Math.min(a[0], b[0]); r <= Math.max(a[0], b[0]); r++) { const w = []; for (let c = Math.min(a[1], b[1]); c <= Math.max(a[1], b[1]); c++) w.push(get(refName(r, c), n.tab)); range.push(w); } return { range }; }
     if ('neg' in n) return -N(ev(n.neg));
@@ -76,9 +77,18 @@ export function evaluate(src, get) {
 }
 export const isErr = e => e instanceof Err;
 export const cycle = () => new Err('#¡CICLO!');
+export const noRef = () => new Err('#¡REF!');
 const cells = /("(?:[^"]|"")*")|((?:'[^']+'|[\wÁÉÍÓÚÑáéíóúñ]+)!)?(\$?)([A-Za-z]{1,2})(\$?)(\d+)(?![\w(])/g;
 /** Reescribe las referencias al copiar (dr, dc) o al meter o quitar filas y columnas. */
 export const shift = (f, dr, dc) => f.replace(cells, (m, s, t, a, c, b, r, i) => { if (s || /[\w.]/.test(f[i - 1] || '')) return m; const nc = a ? colNum(c.toUpperCase()) : colNum(c.toUpperCase()) + dc, nr = b ? +r : +r + dr; return nc < 0 || nr < 1 ? '#¡REF!' : (t || '') + a + colName(nc) + b + nr; });
-export const moveRefs = (f, axis, at, n) => f.replace(cells, (m, s, t, a, c, b, r, i) => { if (s || t || /[\w.]/.test(f[i - 1] || '')) return m; let R = +r - 1, C = colNum(c.toUpperCase()); const k = axis === 'r' ? R : C; if (n < 0 && k >= at && k < at - n) return '#¡REF!'; if (k >= at) axis === 'r' ? (R += n) : (C += n); return a + colName(C) + b + (R + 1); });
+const spans = /("(?:[^"]|"")*")|((?:'[^']+'|[\wÁÉÍÓÚÑáéíóúñ]+)!)?(\$?[A-Za-z]{1,2}\$?\d+)(?::(\$?[A-Za-z]{1,2}\$?\d+))?(?![\w(])/g;
+/** mine(pestaña o null): si esa referencia mira a la pestaña que cambia. Un rango recortado encoge; si desaparece entero, #¡REF!. */
+export const moveRefs = (f, axis, at, n, mine = t => t == null) => f.replace(spans, (m, s, t, x, y, i) => {
+  if (s || /[\w.]/.test(f[i - 1] || '') || !mine(t ? t.slice(0, -1).replace(/^'|'$/g, '') : null)) return m;
+  const mv = (ref, end) => { const [, a, c, b, r] = ref.match(/(\$?)([A-Za-z]+)(\$?)(\d+)/); let R = +r - 1, C = colNum(c.toUpperCase()), k = axis === 'r' ? R : C, gone = n < 0 && k >= at && k < at - n; if (gone) k = end ? at - 1 : at; else if (k >= at) k += n; axis === 'r' ? (R = k) : (C = k); return { gone, ref: a + colName(C) + b + (R + 1) }; };
+  const p = mv(x, false), q = y && mv(y, true);
+  return p.gone && (!q || q.gone) ? '#¡REF!' : (t || '') + p.ref + (q ? ':' + q.ref : '');
+});
+export const renameTab = (f, old, name) => f.replace(spans, (m, s, t) => (!s && t && t.slice(0, -1).replace(/^'|'$/g, '').toLowerCase() === old.toLowerCase() ? `'${name}'!` + m.slice(t.length) : m));
 /** Para Excel: nombres en inglés, comas y punto decimal. */
 export function toExcel(src) { return lex(src).map(t => t.k === 's' ? `"${t.v.replaceAll('"', '""')}"` : t.k === 'n' ? t.v : t.k === 'r' ? (t.tab ? `'${t.tab}'!` : '') + t.v : t.k === 'f' ? ({ VERDADERO: 'TRUE', FALSO: 'FALSE' }[t.v] || ES[t.v] || t.v) : t.v === ';' ? ',' : t.v).join(''); }

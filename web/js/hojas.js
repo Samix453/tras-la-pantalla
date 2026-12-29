@@ -1,7 +1,7 @@
 // Hoja de cálculo: fórmulas, formato, relleno, ordenar, pestañas, Excel y Google Sheets.
 import { S, h, ib, btn, icon, list, get, save, add, del, norm, byName, select, menu, go, download, api, oops, ask, pickFile, debounce, clamp, num, $, $$ } from './nucleo.js';
 import { split } from './lista.js';
-import { evaluate, isErr, cycle, colName, colNum, parseRef, refName, toNum, shift, moveRefs, toExcel, NAMES } from './formulas.js';
+import { evaluate, isErr, cycle, noRef, colName, colNum, parseRef, refName, toNum, shift, moveRefs, renameTab, toExcel, NAMES } from './formulas.js';
 import { fromGoogle, regoogle } from './mundo.js';
 
 const fh = { q: '' };
@@ -13,7 +13,7 @@ export function calc(tabs) {
   const memo = new Map(), busy = new Set();
   const get = i => (ref, tab) => {
     const k = tab == null ? i : tabs.findIndex(t => t.name.toLowerCase() === tab.toLowerCase());
-    if (k < 0) return ''; const key = k + '!' + ref; if (memo.has(key)) { const v = memo.get(key); if (isErr(v)) throw v; return v; }
+    if (k < 0) throw noRef(); const key = k + '!' + ref; if (memo.has(key)) { const v = memo.get(key); if (isErr(v)) throw v; return v; }
     const raw = tabs[k].cells[ref]?.v ?? '';
     if (typeof raw !== 'string' || raw[0] !== '=' || raw.length < 2) { const n = toNum(raw), v = n ?? (/^(verdadero|true)$/i.test(raw) ? true : /^(falso|false)$/i.test(raw) ? false : typeof raw === 'string' && raw[0] === "'" ? raw.slice(1) : raw); memo.set(key, v); return v; }
     if (busy.has(key)) throw cycle();
@@ -81,9 +81,11 @@ function makeGrid(sheet, more) {
   const fmt = (k, v) => act(() => { const on = typeof v === 'function' ? v(cell(refName(a[0], a[1]))?.[k]) : v; each(x => { const c = { v: '', ...cell(x) }; on ? (c[k] = on) : delete c[k]; if (c.v === '' && Object.keys(c).length === 1) delete tab().cells[x]; else tab().cells[x] = c; }); paint(); });
   const flip = k => fmt(k, v => !v);
   const swatch = (k, label, ic) => T(ic, label, e => menu(e.currentTarget, [h('div.colores', (k === 'bg' ? TINTS.slice(1) : ['#d9604f', '#d98a3d', '#c9a63f', '#5fa36a', '#5b93c9', '#a07cc5', '#8b8f94']).map(x => h('button', { type: 'button', 'data-cierra': '', 'aria-label': 'Color ' + x, style: { background: x }, onclick: () => fmt(k, x) })), h('input', { type: 'color', 'aria-label': 'Otro color', onchange: ev => fmt(k, ev.target.value) })), { label: 'Quitar', icon: 'x', run: () => fmt(k, null) }]));
+  const eachF = (t, fn) => { for (const c of Object.values(t.cells)) if (typeof c.v === 'string' && c.v[0] === '=') c.v = fn(c.v); };
   const shiftAll = (axis, i, n) => act(() => {
-    const out = {}; for (const [k, c] of Object.entries(tab().cells)) { let [r, q] = parseRef(k); const p = axis === 'r' ? r : q; if (n < 0 && p >= i && p < i - n) continue; if (p >= i) axis === 'r' ? (r += n) : (q += n); if (typeof c.v === 'string' && c.v[0] === '=') c.v = moveRefs(c.v, axis, i, n); out[refName(r, q)] = c; }
-    tab().cells = out; if (axis === 'c') { const w = {}; for (const [k, v] of Object.entries(tab().cols)) { if (n < 0 && +k >= i && +k < i - n) continue; w[+k >= i ? +k + n : k] = v; } tab().cols = w; } build();
+    const out = {}; for (const [k, c] of Object.entries(tab().cells)) { let [r, q] = parseRef(k); const p = axis === 'r' ? r : q; if (n < 0 && p >= i && p < i - n) continue; if (p >= i) axis === 'r' ? (r += n) : (q += n); out[refName(r, q)] = c; }
+    tab().cells = out; if (axis === 'c') { const w = {}; for (const [k, v] of Object.entries(tab().cols)) { if (n < 0 && +k >= i && +k < i - n) continue; w[+k >= i ? +k + n : k] = v; } tab().cols = w; }
+    const here = tab().name.toLowerCase(); sheet.tabs.forEach((t, j) => eachF(t, f => moveRefs(f, axis, i, n, x => (x == null ? j === ti : x.toLowerCase() === here)))); build();
   });
   const sort = d => { const [r0, c0, r1, c1] = a.join() === b.join() ? region() : box(); act(() => {
     const val = value(ti), key = a[1], rows = []; for (let r = r0; r <= r1; r++) rows.push({ k: val(refName(r, key)), r, w: Array.from({ length: c1 - c0 + 1 }, (_, i) => cell(refName(r, c0 + i))) });
@@ -113,7 +115,7 @@ function makeGrid(sheet, more) {
     paint();
     tabsBox.replaceChildren(...sheet.tabs.map((x, i) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(i === ti), onclick: () => { if (i !== ti) { ti = i; a = [0, 0]; b = [0, 0]; build(); } }, oncontextmenu: e => { e.preventDefault(); tabMenu(e.currentTarget, i); }, ondblclick: e => tabMenu(e.currentTarget, i) }, x.name)), ib('mas', 'Añadir pestaña', () => { act(() => { let n = sheet.tabs.length + 1; while (sheet.tabs.some(x => x.name === 'Hoja ' + n)) n++; sheet.tabs.push(newTab(n)); }); ti = sheet.tabs.length - 1; a = [0, 0]; b = [0, 0]; build(); }), total);
   }
-  const tabMenu = (el, i) => menu(el, [{ label: 'Cambiar nombre', icon: 'editar', run: async () => { const v = await ask('Pestaña', [{ k: 'n', label: 'Nombre', value: sheet.tabs[i].name, required: true }]); if (v && !sheet.tabs.some((x, j) => j !== i && x.name.toLowerCase() === v.n.toLowerCase())) { act(() => { sheet.tabs[i].name = v.n; }); build(); } } }, { label: 'Duplicar', icon: 'copiar', run: () => { act(() => { sheet.tabs.splice(i + 1, 0, { ...structuredClone(sheet.tabs[i]), name: sheet.tabs[i].name + ' 2' }); }); build(); } }, sheet.tabs.length > 1 && { label: 'Borrar', icon: 'basura', bad: true, run: () => { act(() => { sheet.tabs.splice(i, 1); }); ti = 0; build(); } }].filter(Boolean));
+  const tabMenu = (el, i) => menu(el, [{ label: 'Cambiar nombre', icon: 'editar', run: async () => { const v = await ask('Pestaña', [{ k: 'n', label: 'Nombre', value: sheet.tabs[i].name, required: true }]); if (v) v.n = v.n.replaceAll("'", '’'); if (v && !sheet.tabs.some((x, j) => j !== i && x.name.toLowerCase() === v.n.toLowerCase())) { act(() => { const old = sheet.tabs[i].name; sheet.tabs.forEach(t => eachF(t, f => renameTab(f, old, v.n))); sheet.tabs[i].name = v.n; }); build(); } } }, { label: 'Duplicar', icon: 'copiar', run: () => { act(() => { sheet.tabs.splice(i + 1, 0, { ...structuredClone(sheet.tabs[i]), name: sheet.tabs[i].name + ' 2' }); }); build(); } }, sheet.tabs.length > 1 && { label: 'Borrar', icon: 'basura', bad: true, run: () => { act(() => { sheet.tabs.splice(i, 1); }); ti = 0; build(); } }].filter(Boolean));
   function paint() {
     value = calc(sheet.tabs); const val = value(ti), t = tab();
     for (let r = 0; r < tds.length; r++) for (let c = 0; c < tds[r].length; c++) {
@@ -146,7 +148,7 @@ function makeGrid(sheet, more) {
   const fixF = v => { if (v[0] !== '=') return v; const o = (v.replace(/"[^"]*"/g, '').match(/\(/g) || []).length - (v.replace(/"[^"]*"/g, '').match(/\)/g) || []).length; return o > 0 ? v + ')'.repeat(o) : v; };
   const done = ok => { if (!editing) return; const { i, k } = editing; editing = null; i.onblur = null; i.remove(); const v = fixF(i.value); if (ok && v !== String(cell(k)?.v ?? '')) { act(() => put(k, v)); grow(k); } mark(); wrap.focus({ preventScroll: true }); };
   const grow = k => { const [r, c] = parseRef(k), [R, C] = size(); R > tds.length || C > tds[0].length ? build() : paint(); };
-  bar.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); const v = fixF(bar.value); act(() => put(refName(...a), v)); paint(); wrap.focus({ preventScroll: true }); move(1, 0); } if (e.key === 'Escape') { wrap.focus(); mark(); } };
+  bar.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); const v = fixF(bar.value); act(() => put(refName(...a), v)); paint(); wrap.focus({ preventScroll: true }); move(1, 0); } if (e.key === 'Escape') { bar.value = cell(refName(...a))?.v ?? ''; wrap.focus(); mark(); } };
   bar.onblur = () => { const k = refName(...a); if (!editing && bar.value !== String(cell(k)?.v ?? '')) { act(() => put(k, fixF(bar.value))); paint(); } };
   const spot = e => { const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('td'); if (!el || !wrap.contains(el)) return null; return [el.parentElement.rowIndex - 1, el.cellIndex - 1]; };
   wrap.onpointerdown = e => {
@@ -165,7 +167,7 @@ function makeGrid(sheet, more) {
   function fill([r0, c0, r1, c1]) {   // sigue series de números; el resto se repite y las fórmulas se desplazan
     const [, , R1, C1] = box(); if (R1 === r1 && C1 === c1) return; act(() => { const down = R1 > r1, n = down ? r1 - r0 + 1 : c1 - c0 + 1;
       for (let o = down ? c0 : r0; o <= (down ? c1 : r1); o++) { const src = Array.from({ length: n }, (_, i) => cell(down ? refName(r0 + i, o) : refName(o, c0 + i))), ns = src.map(c => (c && String(c.v)[0] !== '=' ? toNum(c.v) : null)), step = n > 1 && ns.every(x => x != null) ? (ns[n - 1] - ns[0]) / (n - 1) : null;
-        for (let i = n; i < (down ? R1 - r0 : C1 - c0) + 1; i++) { const s = src[i % n], k = down ? refName(r0 + i, o) : refName(o, c0 + i); if (!s) { delete tab().cells[k]; continue; } const m = String(s.v).match(/^(.*?)(\d+)$/), d = i - i % n; tab().cells[k] = { ...s, v: String(s.v)[0] === '=' ? shift(s.v, down ? d : 0, down ? 0 : d) : step != null ? String(+(ns[0] + step * i).toFixed(10)).replace('.', ',') : n === 1 && m?.[1].trim() ? m[1] + (+m[2] + i) : s.v }; } } paint(); });
+        for (let i = n; i < (down ? R1 - r0 : C1 - c0) + 1; i++) { const s = src[i % n], k = down ? refName(r0 + i, o) : refName(o, c0 + i); if (!s) { delete tab().cells[k]; continue; } const m = String(s.v).match(/^(.*?)(\d+)$/), d = i - i % n; tab().cells[k] = { ...s, v: String(s.v)[0] === '=' ? shift(s.v, down ? d : 0, down ? 0 : d) : step != null ? String(+(ns[0] + step * i).toFixed(10)).replace('.', ',') : n === 1 && ns[0] == null && !/\dd\d+$/i.test(s.v) && m?.[1].trim() ? m[1] + (+m[2] + i) : s.v }; } } paint(); });
   }
   const text = () => { const [r0, c0, r1, c1] = box(), val = value(ti), q = s => (/[\t\n"]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s); return Array.from({ length: r1 - r0 + 1 }, (_, r) => Array.from({ length: c1 - c0 + 1 }, (_, c) => { const k = refName(r0 + r, c0 + c); return q(String(cell(k) ? show(val(k), cell(k).f) : '')); }).join('\t')).join('\n'); };
   const copy = (e, cut) => { if (editing || !wrap.contains(document.activeElement)) return; e.preventDefault(); const [r0, c0] = box(), t = text(), cs = []; each((k, r, c) => cs.push([r - r0, c - c0, cell(k) && structuredClone(cell(k))])); e.clipboardData.setData('text/plain', t); clip = { t, cs, r0, c0, cut }; if (cut) act(() => { each(k => delete tab().cells[k]); paint(); }); };

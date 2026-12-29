@@ -1,9 +1,11 @@
 """Word y Excel de ida y vuelta con lo que trae Python."""
 import base64
+import datetime
 import html
 import io
 import re
 import zipfile
+from decimal import Decimal
 from html.parser import HTMLParser
 from xml.etree import ElementTree as ET
 
@@ -161,7 +163,7 @@ class _Doc(HTMLParser):
         super().__init__()
         self.read, self.out, self.runs, self.fmt, self.lists = read, [], "", [], []
         self.style, self.jc, self.bullet, self.cells, self.rels, self.media = None, None, None, [], [], []
-        self.nums, self.link = 0, None
+        self.nums, self.link, self.quote, self.pre = 0, None, 0, 0
 
     def flush(self, force=False):
         if self.runs or force:
@@ -169,7 +171,8 @@ class _Doc(HTMLParser):
             if self.bullet: pp += f'<w:numPr><w:ilvl w:val="{self.bullet[0]}"/><w:numId w:val="{self.bullet[1]}"/></w:numPr>'
             if self.jc: pp += f'<w:jc w:val="{self.jc}"/>'
             self.emit(f"<w:p><w:pPr>{pp}</w:pPr>{self.runs}</w:p>")
-        self.runs, self.bullet = "", None
+            self.bullet = None
+        self.runs = ""
 
     def emit(self, x):
         (self.cells[-1] if self.cells else self.out).append(x)
@@ -178,7 +181,8 @@ class _Doc(HTMLParser):
         a = dict(attrs)
         css = dict((k.strip(), v.strip()) for k, _, v in (x.partition(":") for x in a.get("style", "").split(";")) if v)
         if tag in BLOCK:
-            self.flush(); self.style = BLOCK[tag]
+            self.flush(); self.quote += tag == "blockquote"; self.pre += tag == "pre"
+            self.style = BLOCK[tag] or ("Quote" if self.quote else None)
             self.jc = {"center": "center", "right": "right", "justify": "both"}.get(css.get("text-align"))
         elif tag in ("ul", "ol"):
             self.flush(); self.nums += 1; self.lists.append((tag, 1 if tag == "ul" else 1 + self.nums))
@@ -200,13 +204,20 @@ class _Doc(HTMLParser):
             if col: f += f'<w:color w:val="{col}"/>'
             if css.get("font-weight") in ("bold", "700"): f += "<w:b/>"
             if css.get("font-style") == "italic": f += "<w:i/>"
+            deco = css.get("text-decoration-line", "") + css.get("text-decoration", "")
+            if "underline" in deco: f += '<w:u w:val="single"/>'
+            if "line-through" in deco: f += "<w:strike/>"
+            if css.get("background-color") not in (None, "transparent", "inherit"): f += '<w:highlight w:val="yellow"/>'
             if tag == "a" and re.match(r"https?://|mailto:", a.get("href") or ""): self.link = a["href"]
             self.fmt.append((tag, f))
 
     def handle_endtag(self, tag):
-        if tag in BLOCK: self.flush(); self.style = self.jc = None
+        if tag in BLOCK:
+            self.flush(); self.jc = None
+            self.quote -= tag == "blockquote" and self.quote > 0; self.pre -= tag == "pre" and self.pre > 0
+            self.style = "Quote" if self.quote else None
         elif tag in ("ul", "ol"): self.flush(); self.lists and self.lists.pop()
-        elif tag == "li": self.flush()
+        elif tag == "li": self.flush(); self.bullet = None
         elif tag in ("td", "th") and self.cells:
             self.flush(); c = "".join(self.cells.pop())
             self.emit(f'<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>{c if c.endswith("</w:p>") else c + "<w:p/>"}</w:tc>')
@@ -227,6 +238,9 @@ class _Doc(HTMLParser):
         return r
 
     def handle_data(self, d):
+        if self.pre:
+            self.runs += "<w:r><w:br/></w:r>".join(self.run(x) for x in re.sub(r"[\x00-\x08\x0b-\x1f]", "", d).split("\n"))
+            return
         d = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\u200b]", "", re.sub(r"[ \t\r\n]+", " ", d))
         if d.strip() or (d and self.runs): self.runs += self.run(d)
 
@@ -281,6 +295,16 @@ def _ref(r):
     return int(m[2]) - 1, c - 1
 
 
+def _move(f, dr, dk):
+    """Desplaza las referencias relativas de una fórmula de Excel."""
+    def one(m):
+        if m[1] or not m[3]: return m[0]
+        k = _ref(m[3].upper() + "1")[1] + (0 if m[2] else dk); r = int(m[5]) + (0 if m[4] else dr)
+        if k < 0 or r < 1: return "#REF!"
+        return m[2] + _col(k) + m[4] + str(r)
+    return re.sub(r'("(?:[^"]|"")*"|\'[^\']+\'!)|(?<![\w.$])(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?![\w(!])', one, f)
+
+
 def xlsx_to_tabs(data):
     """Cada pestaña: {name, cells: {"A1": {v, b, i, c, bg, al, f}}, cols: {n: ancho}}."""
     z = _open(data, "una hoja de Excel (.xlsx)")
@@ -291,7 +315,7 @@ def xlsx_to_tabs(data):
     text = lambda e: "".join(t.text or "" for t in e.iter(S + "t"))
     ss = _xml(z, "xl/sharedStrings.xml")
     shared = [text(si) for si in ss.findall(S + "si")] if ss is not None else []
-    styles, st = [], _xml(z, "xl/styles.xml")
+    dates, styles, st = set(), [], _xml(z, "xl/styles.xml")
     if st is not None:
         color = lambda e: "#" + e.get("rgb")[-6:] if e is not None and e.get("rgb") else None
         fonts = [{"b": f.find(S + "b") is not None, "i": f.find(S + "i") is not None, "c": color(f.find(S + "color"))} for f in st.findall(f"{S}fonts/{S}font")]
@@ -308,13 +332,14 @@ def xlsx_to_tabs(data):
             if x.get("numFmtId") in ("9", "10") or "%" in code: d["f"] = "%"
             elif "po" in code: d["f"] = "po"
             elif x.get("numFmtId") in ("2", "4"): d["f"] = "0.00"
+            if x.get("numFmtId") in ("14", "15", "16", "17", "22") or re.search(r"[dy]", re.sub(r'"[^"]*"|\[[^\]]*\]|\\.', "", code), re.I): dates.add(len(styles))
             styles.append(d)
     tabs = []
     for sh in wb.iter(S + "sheet"):
         t = rels.get(sh.get(R + "id"), "")
         ws = _xml(z, t.lstrip("/") if t.startswith("/") else "xl/" + t)
         if ws is None: continue
-        cells, cols = {}, {}
+        cells, cols, master = {}, {}, {}
         for c in ws.iter(S + "col"):
             if c.get("width"):
                 for n in range(int(c.get("min")), min(int(c.get("max")), 60) + 1): cols[str(n - 1)] = max(40, round(float(c.get("width")) * 8))
@@ -322,10 +347,18 @@ def xlsx_to_tabs(data):
             r, k = _ref(c.get("r"))
             if r >= 2000 or k >= 78: continue
             f, v = c.find(S + "f"), c.find(S + "v")
-            if f is not None and f.text: val = "=" + f.text
+            if f is not None and f.text:
+                val = "=" + f.text
+                if f.get("t") == "shared": master[f.get("si")] = (f.text, r, k)
+            elif f is not None and f.get("si") in master:  # Excel guarda una vez la fórmula arrastrada
+                t0, r0, k0 = master[f.get("si")]; val = "=" + _move(t0, r - r0, k - k0)
             elif c.get("t") == "s": val = shared[int(v.text)] if v is not None else ""
             elif c.get("t") == "inlineStr": val = text(c)
             elif c.get("t") == "b": val = "VERDADERO" if v is not None and v.text == "1" else "FALSO"
+            elif v is not None and v.text and c.get("t", "n") == "n":
+                n = float(v.text)
+                if int(c.get("s", 0)) in dates and 0 < n < 2958466: val = (datetime.date(1899, 12, 30) + datetime.timedelta(days=int(n))).strftime("%d/%m/%Y")
+                else: val = format(Decimal(f"{n:.15g}"), "f").replace(".", ",")
             else: val = v.text if v is not None and v.text else ""
             sty = styles[int(c.get("s", 0))] if styles else {}
             if val != "" or "bg" in sty: cells[c.get("r")] = {"v": val, **sty}

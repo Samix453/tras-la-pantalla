@@ -42,7 +42,7 @@ addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'd' && S.c && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input,textarea,select,[contenteditable=true],dialog,.rejas')) openTray();
 });
 onChange((c, i, remote) => {
-  if (c === 'settings') apply(); if (c === 'campaigns') drawNav(); if (c === 'rolls') refreshLog();
+  if (c === 'settings') apply(); if (c === 'campaigns' && route) drawNav(); if (c === 'rolls') refreshLog();
   if (c === 'campaigns' && S.c && !camp()) { S.c = null; location.hash = '#/'; }
   try { view?.refresh?.(c, i, remote); } catch (e) { oops(e); }
   if (['docs', 'items'].includes(c)) lists();

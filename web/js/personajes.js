@@ -56,14 +56,16 @@ const urlsOf = v => v.split(/\s+/).find(u => u.includes('nivel20.com')) || undef
 
 export function edit(src) {
   const c = src || { name: '', level: 1, classes: '', race: '', ab: [10, 10, 10, 10, 10, 10], hpMax: 10, ac: 10, init: 0, prof: 2, speed: '9 m', saves: [0, 0, 0, 0, 0, 0], skills: [], attacks: [], spells: [], features: [] };
-  const x = structuredClone(c);
+  const x = structuredClone(c), own = !src || src.own;
   const f = (k, label, type = 'text', extra = {}) => field(label, input({ type, value: x[k], oninput: v => { x[k] = v; }, ...extra }));
   dialog(src ? c.name : 'Personaje', close => h('form', { onsubmit: e => {
     e.preventDefault(); if (!x.name.trim()) return;
-    if (!src) x.skills = SKILLS.map(([n, a]) => [n, mod(x.ab[a] ?? 10) + (x.pk?.includes(n) ? x.prof : 0)]);
     x.ab = x.ab.map(v => v ?? 10); x.hpMax = Math.max(1, x.hpMax || 1); x.level = clamp(x.level || 1, 1, 20); x.ac ??= 10; x.init ??= 0; x.prof ??= 2;
-    if (!src) x.saves = x.ab.map(mod);
-    x.attacks = (x.atk ?? (x.attacks || []).map(a => a.join(' | ')).join('\n')).split('\n').map(l => l.split('|').map(s => s.trim())).filter(l => l[0]).map(l => [l[0], l[1] || '+0', l[2] || '']); delete x.atk; delete x.pk;
+    if (own) { // a mano: se calculan; en nivel20 ya vienen hechos
+      const plus = n => (x.pk?.includes(n) ? x.prof : 0);
+      x.own = true; x.skills = SKILLS.map(([n, a]) => [n, mod(x.ab[a]) + plus(n)]); x.saves = x.ab.map((v, i) => mod(v) + plus(NAMES[i]));
+    }
+    x.attacks = (x.atk ?? (x.attacks || []).map(a => a.join(' | ')).join('\n')).split('\n').map(l => l.split('|').map(s => s.trim())).filter(l => l[0]).map(l => [l[0], l[1] || '+0', l[2] || '']); delete x.atk;
     if (src && x.now) x.now.hp = Math.min(x.now.hp, x.hpMax);
     if (x.img !== c.img) x.imgOwn = true;
     src ? save('chars', x) : add('chars', x); close();
@@ -71,7 +73,7 @@ export function edit(src) {
     h('div.con-retrato', portrait(x, v => { x.img = v; }), h('div.rejilla', f('name', 'Nombre', 'text', { required: true }), f('player', 'Jugador'), f('race', 'Raza'), f('classes', 'Clase', 'text', { ph: 'Guerrero 3' }))),
     h('div.rejilla.seis', f('level', 'Nivel', 'number', { min: 1, max: 20 }), f('hpMax', 'PG', 'number', { min: 1 }), f('ac', 'CA', 'number'), f('init', 'Iniciativa', 'number'), f('prof', 'Competencia', 'number'), f('speed', 'Velocidad')),
     h('div.rejilla.seis', AB.map((a, i) => field(a, input({ type: 'number', min: 1, max: 30, value: x.ab[i], oninput: v => { x.ab[i] = v; } })))),
-    !src && h('fieldset', h('legend', 'Competente en'), h('div.marcas', SKILLS.map(([n]) => h('label', h('input', { type: 'checkbox', onchange: e => { x.pk = (x.pk || []).filter(k => k !== n).concat(e.target.checked ? n : []); } }), n)))),
+    own && [['Salvaciones competentes', NAMES], ['Habilidades competentes', SKILLS.map(s => s[0])]].map(([t, ns]) => h('fieldset', h('legend', t), h('div.marcas', ns.map(n => h('label', h('input', { type: 'checkbox', checked: x.pk?.includes(n), onchange: e => { x.pk = (x.pk || []).filter(k => k !== n).concat(e.target.checked ? n : []); } }), n))))),
     field('Ataques', input({ type: 'textarea', rows: 3, ph: 'Espada larga | +5 | 1d8+3 cortante', value: (x.attacks || []).map(a => a.join(' | ')).join('\n'), oninput: v => { x.atk = v; } })),
     f('langs', 'Idiomas'), h('footer', h('button.btn.pri', { type: 'submit' }, 'Guardar'))), { wide: true });
 }
@@ -125,16 +127,25 @@ export function hurt(o, max, n) {
   if (o.hp <= 0 && n > 0) { o.ok = 0; o.ko = 0; }
   o.hp = clamp(o.hp + n, 0, max);
 }
+/** Daño o cura con su efecto en la concentración. con: bonificador de salvación de Constitución. */
+export function hit(o, max, d, name, con) {
+  hurt(o, max, d);
+  if (!o.conc || d >= 0) return;
+  if (o.hp <= 0) { o.conc = false; return; }
+  const dc = Math.max(10, Math.floor(-d / 2));
+  toast(`${name}: concentración, CD ${dc}`, { action: 'Tirar', run: () => throwDice('1d20' + (con < 0 ? con : '+' + con), `Concentración CD ${dc} · ${name}`) });
+}
+export const conSave = c => c.saves?.[2] ?? mod(c.ab[2]);
 export const hpBar = (hp, max, temp) => h('div.vida', { role: 'img', 'aria-label': `${hp} de ${max}`, class: hp <= max / 4 ? 'grave' : hp <= max / 2 ? 'mal' : '', style: { '--v': clamp(hp / max, 0, 1), '--t': clamp((temp || 0) / max, 0, 1) } });
 export function hpBox(c, done) {
   const n = now(c);
-  const go = d => { hurt(n, c.hpMax, d); save('chars', c); done(); };
+  const go = d => { hit(n, c.hpMax, d, c.name, conSave(c)); save('chars', c); done(); };
   return h('div.pg', hpEdit(() => n, c.hpMax, go, v => { n.temp = v; save('chars', c); done(); }), hpBar(n.hp, c.hpMax, n.temp));
 }
 /** Vida actual con daño y curación: escribe un número y pulsa. */
 export function hpEdit(o, max, go, setTemp) {
   const inp = h('input', { type: 'number', min: 0, 'aria-label': 'Cantidad', inputmode: 'numeric', onclick: e => e.stopPropagation(), onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); apply(e.shiftKey ? 1 : -1); } } });
-  const apply = s => { const v = Math.abs(+inp.value) || 1; go(s * v); };
+  const apply = s => { const v = inp.value === '' ? 1 : Math.floor(Math.abs(+inp.value)); if (v) go(s * v); };
   const b = (s, ic, t) => ib(ic, t, e => { e.stopPropagation(); apply(s); }, { class: s < 0 ? 'dano' : 'cura' });
   return h('div.pg-ctl', h('button.pg-num', { type: 'button', title: 'PG temporales', 'aria-label': `${o().hp} de ${max} PG. Poner temporales`, onclick: async e => { e.stopPropagation(); const v = await ask('PG temporales', [{ k: 't', label: 'Cantidad', type: 'number', min: 0, value: o().temp || 0 }]); if (v) setTemp(Math.max(0, v.t || 0)); } }, h('strong', String(o().hp)), h('small', `/ ${max}`), o().temp > 0 && h('em', '+' + o().temp)), b(-1, 'menos', 'Daño'), inp, b(1, 'mas', 'Curar'));
 }

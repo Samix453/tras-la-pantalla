@@ -38,11 +38,16 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
   for (const d of m.draws || []) shape(g, d, z);
   if (m.grid !== false && z > 9) { g.strokeStyle = m.img ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.09)'; g.lineWidth = 1 / z; g.beginPath(); for (let x = x0; x <= x1; x++) { g.moveTo(x, y0); g.lineTo(x, y1); } for (let y = y0; y <= y1; y++) { g.moveTo(x0, y); g.lineTo(x1, y); } g.stroke(); }
   const fogged = t => m.fog && at(m.seen, m, Math.floor(t.x + t.s / 2), Math.floor(t.y + t.s / 2)) !== '1';
-  if (player) for (const t of tokens) if (!t.hidden && (!t.foe || !fogged(t))) token(g, t, z, css, player, ready);
-  if (m.fog) { g.fillStyle = player ? '#0b0a0a' : 'rgba(8,8,10,.62)'; for (let y = y0; y < y1; y++) { let s = -1; for (let x = x0; x <= x1; x++) { const dark = x < x1 && m.seen?.[y * m.w + x] !== '1'; if (dark && s < 0) s = x; if (!dark && s >= 0) { g.fillRect(s - .01, y - .01, x - s + .02, 1.02); s = -1; } } } }
-  for (const t of tokens) if (!player || (!t.hidden && !t.foe && fogged(t))) token(g, t, z, css, player, ready);
-  if (ghost) shape(g, ghost, z);
+  if (player) for (const t of tokens) if (!t.hidden && (t.pc || !fogged(t))) token(g, t, z, css, player, ready);
   g.restore();
+  if (m.fog) { // en píxeles enteros: con bordes suavizados se colaban rendijas de lo que hay debajo
+    const X = x => Math.round((cam.x + x * z) * dpr), Y = y => Math.round((cam.y + y * z) * dpr), e = player ? 1 : 0;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = player ? '#0b0a0a' : 'rgba(8,8,10,.62)';
+    for (let y = y0; y < y1; y++) { let s = -1; for (let x = x0; x <= x1; x++) { const dark = x < x1 && m.seen?.[y * m.w + x] !== '1'; if (dark && s < 0) s = x; if (!dark && s >= 0) { g.fillRect(X(s) - e, Y(y) - e, X(x) - X(s) + 2 * e, Y(y + 1) - Y(y) + 2 * e); s = -1; } } }
+    g.restore();
+  }
+  for (const t of tokens) if (!player || (!t.hidden && t.pc && fogged(t))) token(g, t, z, css, player, ready);
+  if (ghost) shape(g, ghost, z);
   extra?.(g, z);
 }
 export function shape(g, d, z) {

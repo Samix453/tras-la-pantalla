@@ -23,5 +23,5 @@ function draw() {
 }
 const size = () => { W = innerWidth; H = innerHeight; cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio; css = getComputedStyle(document.body); wake(); };
 document.querySelector('#completa').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
-await boot(); await openCampaign(location.hash.slice(1)); apply(); size(); addEventListener('resize', size);
+await boot(); await openCampaign(location.hash.slice(1)); apply(); size(); addEventListener('resize', size); addEventListener('hashchange', e => (e.newURL ? location.reload() : wake())); // sin newURL: aviso interno de datos puestos al día
 onChange((c) => { if (c === 'settings') { apply(); size(); } wake(); });
