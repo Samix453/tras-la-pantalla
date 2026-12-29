@@ -201,7 +201,7 @@ export function edit(src) {
     src ? c.name : 'Personaje',
     (close) =>
       h(
-        'form',
+        'form.crear-pj',
         {
           onsubmit: (e) => {
             e.preventDefault();
@@ -235,7 +235,7 @@ export function edit(src) {
           'div.con-retrato',
           portrait(x, (v) => {
             x.img = v;
-          }),
+          }, 'aventurero'),
           h(
             'div.rejilla',
             f('name', 'Nombre', 'text', { required: true }),
@@ -325,7 +325,7 @@ const TABS = [
 ];
 let tab = 'Tiradas';
 /** Ficha completa. vitals:false cuando la fila del combate ya enseña vida, CA e iniciativa. */
-export function sheet(c, { vitals = true } = {}) {
+export function sheet(c, { vitals = true, solo = false } = {}) {
   const box = h('article.perfil.pj'),
     n = now(c);
   const put = () => save('chars', c, { quiet: true });
@@ -350,17 +350,39 @@ export function sheet(c, { vitals = true } = {}) {
         h(
           'div.dos',
           h(
-            'section',
-            h('h2', 'Salvaciones'),
-            h(
-              'table.tiradas-t',
+            'div.defensa',
+            c.attacks?.length > 0 &&
               h(
-                'tbody',
-                NAMES.map((x, i) =>
+                'section',
+                h('h2', 'Ataques'),
+                h(
+                  'table.tiradas-t',
                   h(
-                    'tr',
-                    h('th', { scope: 'row' }, x),
-                    h('td', check(c.saves?.[i] ?? mod(c.ab[i]), `Salvación de ${x} · ${c.name}`)),
+                    'tbody',
+                    c.attacks.map(([a, b, d]) =>
+                      h(
+                        'tr',
+                        h('th', { scope: 'row' }, a),
+                        h('td', check(parseInt(b.replace('−', '-')) || 0, `${a} · ${c.name}`)),
+                        h('td', dicey(d, `${a} · ${c.name}`)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            h(
+              'section',
+              h('h2', 'Salvaciones'),
+              h(
+                'table.tiradas-t',
+                h(
+                  'tbody',
+                  NAMES.map((x, i) =>
+                    h(
+                      'tr',
+                      h('th', { scope: 'row' }, x),
+                      h('td', check(c.saves?.[i] ?? mod(c.ab[i]), `Salvación de ${x} · ${c.name}`)),
+                    ),
                   ),
                 ),
               ),
@@ -380,25 +402,6 @@ export function sheet(c, { vitals = true } = {}) {
             ),
           ),
         ),
-        c.attacks?.length > 0 &&
-          h(
-            'section',
-            h('h2', 'Ataques'),
-            h(
-              'table.tiradas-t',
-              h(
-                'tbody',
-                c.attacks.map(([a, b, d]) =>
-                  h(
-                    'tr',
-                    h('th', { scope: 'row' }, a),
-                    h('td', check(parseInt(b.replace('−', '-')) || 0, `${a} · ${c.name}`)),
-                    h('td', dicey(d, `${a} · ${c.name}`)),
-                  ),
-                ),
-              ),
-            ),
-          ),
       ],
       Rasgos: () =>
         c.features.map(([t, x]) =>
@@ -494,7 +497,7 @@ export function sheet(c, { vitals = true } = {}) {
               c.img = v;
               c.imgOwn = !!v;
               put();
-            }),
+            }, 'aventurero'),
           h(
             'div',
             vitals && h('h1', c.name),
@@ -505,6 +508,7 @@ export function sheet(c, { vitals = true } = {}) {
           ),
           h(
             'div.acciones',
+            solo && ib('mas', 'Añadir personajes', addCharacter),
             c.url &&
               (() => {
                 const b = ib('refrescar', 'Actualizar desde nivel20', () => refresh(c, b));
@@ -549,10 +553,10 @@ export function sheet(c, { vitals = true } = {}) {
             ),
           ),
         ),
-        vitals &&
-          h(
-            'div.vitales',
-            hpBox(c, draw),
+        h(
+          'div.vitales',
+          vitals && hpBox(c, draw),
+          vitals &&
             h(
               'dl.cifras',
               [
@@ -561,12 +565,12 @@ export function sheet(c, { vitals = true } = {}) {
                 ['Percepción pasiva', passive(c)],
               ].map(([a, b]) => h('div', h('dt', a), h('dd', b.nodeType ? b : String(b)))),
             ),
+          h(
+            'dl.cifras.finas',
+            [['Velocidad', c.speed], ['Competencia', sign(c.prof || 2)], c.senses && ['Sentidos', c.senses]]
+              .filter(Boolean)
+              .map(([a, b]) => h('div', h('dt', a), h('dd.txt', b))),
           ),
-        h(
-          'dl.cifras.finas',
-          [['Velocidad', c.speed], ['Competencia', sign(c.prof || 2)], c.senses && ['Sentidos', c.senses]]
-            .filter(Boolean)
-            .map(([a, b]) => h('div', h('dt', a), h('dd.txt', b))),
         ),
         abilities(c.ab, c.name),
         h(
@@ -754,13 +758,15 @@ export function view(root, id) {
       all.length
         ? h(
             'div.lienzo.fichas',
-            h(
+            all.length > 1 && h(
               'div.caras-pj',
               all.map((c) =>
                 h(
                   'a',
                   {
                     href: '#/personajes/' + c.id,
+                    title: c.name,
+                    'aria-label': c.name,
                     'aria-current': c === cur ? 'true' : null,
                     class: c.away ? 'fuera' : '',
                   },
@@ -770,7 +776,7 @@ export function view(root, id) {
               ),
               ib('mas', 'Añadir personajes', addCharacter),
             ),
-            sheet(cur),
+            sheet(cur, { solo: all.length === 1 }),
           )
         : h('div.vacio', btn('Añadir personajes', addCharacter, { class: 'pri' }, 'mas')),
     );

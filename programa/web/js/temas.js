@@ -3,6 +3,7 @@ import { S, h, ib, btn, get, save, dialog, field, select, input, $ } from './nuc
 
 // fondo, panel, panel alto, raya, tinta, tinta suave, viva (lo que se toca, la vida), mal (daño, peligro), claro
 export const TEMAS = {
+  Horizonte: ['#101916', '#17201e', '#29312c', '#485046', '#fff6db', '#c4c6b8', '#8ce2bf', '#ff8977'],
   Cardenillo: ['#0f1514', '#161e1c', '#202b28', '#33423d', '#e9ebe2', '#a3b0a8', '#6fc2a8', '#e0705a'],
   Lacre: ['#17100f', '#211716', '#2e201e', '#4a3431', '#f0e6de', '#b9a59c', '#e5b562', '#ee6a5a'],
   Abismo: ['#0c121b', '#131b27', '#1c2736', '#2e3d52', '#e4eaf2', '#9dacc0', '#7db4ee', '#f08a6c'],
@@ -24,8 +25,8 @@ const TITULOS = [
 const TEXTOS = ['Alegreya Sans', 'Atkinson Hyperlegible', 'Alegreya', 'Fira Sans Condensed', 'Segoe UI'];
 export const DEF = {
   id: 'ui',
-  theme: 'Cardenillo',
-  title: 'Grenze Gotisch',
+  theme: 'Horizonte',
+  title: 'Alegreya',
   body: 'Alegreya Sans',
   size: 19,
 };
@@ -42,7 +43,7 @@ export const contrast = (a, b) => {
 };
 const over = (x) => (contrast(x, '#111111') > contrast(x, '#ffffff') ? '#111111' : '#ffffff');
 export function apply(u = ui()) {
-  const t = TEMAS[u.theme] || TEMAS.Cardenillo,
+  const t = TEMAS[u.theme] || TEMAS[DEF.theme],
     viva = u.viva || t[6],
     mal = u.mal || t[7],
     r = document.documentElement.style;
@@ -57,6 +58,7 @@ export function apply(u = ui()) {
     base: u.size + 'px',
     nodo: t[8] ? '38%' : '62%',
   }).forEach(([k, v]) => r.setProperty('--' + k, v));
+  document.documentElement.dataset.tema = u.theme;
   document.documentElement.style.colorScheme = t[8] ? 'light' : 'dark';
   $('meta[name=theme-color]')?.setAttribute('content', t[0]);
 }
@@ -76,7 +78,7 @@ export function themeDialog() {
   const box = h('div.temas');
   const draw = () => {
     const u = ui(),
-      t = TEMAS[u.theme] || TEMAS.Cardenillo,
+      t = TEMAS[u.theme] || TEMAS[DEF.theme],
       foc = document.activeElement?.name;
     box.replaceChildren(
       h(
@@ -108,7 +110,7 @@ export function themeDialog() {
           select(TEXTOS, u.body, (v) => set({ body: v }), { name: 'txt' }),
         ),
         field(
-          'Tamaño',
+          'Tamaño · ' + u.size + ' px',
           h('input', {
             type: 'range',
             name: 'tam',
@@ -116,13 +118,14 @@ export function themeDialog() {
             max: 28,
             value: u.size,
             oninput: (e) => {
+              e.target.closest('.campo').querySelector('span').textContent = 'Tamaño · ' + e.target.value + ' px';
               apply({ ...ui(), size: +e.target.value });
             },
             onchange: (e) => set({ size: +e.target.value }),
           }),
         ),
         field(
-          'Segundo color',
+          'Acción y vida',
           h('input', {
             type: 'color',
             name: 'viva',
@@ -131,7 +134,7 @@ export function themeDialog() {
           }),
         ),
         field(
-          'Tercer color',
+          'Daño y peligro',
           h('input', {
             type: 'color',
             name: 'mal',
@@ -139,6 +142,9 @@ export function themeDialog() {
             onchange: (e) => set({ mal: e.target.value }),
           }),
         ),
+      ),
+      h('div.par',
+        btn('Restablecer aspecto', () => set({ ...DEF, viva: null, mal: null }), {}, 'refrescar'),
       ),
       h(
         'details',

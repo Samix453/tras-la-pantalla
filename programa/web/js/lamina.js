@@ -1,4 +1,6 @@
 // Dibuja un mapa sobre canvas. Lo comparten el editor del máster y la pantalla de jugadores.
+import { arbol, enOrden, pintar } from './objetos.js';
+
 export const TERR = {
   s: ['Suelo', '#6b6357'],
   m: ['Madera', '#7d5a3a'],
@@ -11,6 +13,7 @@ export const TERR = {
   p: ['Puerta', '#b98d4a'],
   x: ['Muro', '#26221f'],
 };
+const COPAS = ['#4f7a34', '#3f6b30', '#5d8238'];
 export const TAM = { Diminuto: 0.5, Pequeño: 1, Mediano: 1, Grande: 2, Enorme: 3, Gargantuesco: 4 };
 const imgs = {};
 export function image(src, ready) {
@@ -68,7 +71,7 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
           t = TERR[c];
         if (!t) continue;
         const r = hash(x, y);
-        g.fillStyle = t[1];
+        g.fillStyle = c === 'b' ? TERR.g[1] : t[1];
         g.fillRect(x, y, 1.01, 1.01);
         g.fillStyle = `rgba(${r > 0.5 ? '255,255,255' : '0,0,0'},${Math.abs(r - 0.5) * (c === 'x' ? 0.1 : 0.18)})`;
         g.fillRect(x, y, 1.01, 1.01);
@@ -109,13 +112,6 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
             g.lineTo(x + p + 0.05, y + q - 0.13);
           }
           g.stroke();
-        } else if (c === 'b') {
-          g.fillStyle = 'rgba(96,140,74,.55)';
-          for (let k = 0; k < 3; k++) {
-            g.beginPath();
-            g.arc(x + 0.2 + hash(x + k, y) * 0.6, y + 0.2 + hash(x, y + k) * 0.6, 0.2 + r * 0.12, 0, 7);
-            g.fill();
-          }
         } else if (c === 'l') {
           g.fillStyle = 'rgba(255,190,70,.55)';
           g.beginPath();
@@ -136,6 +132,18 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
           }
         }
       }
+  // los árboles sobresalen de su casilla: van después del suelo y con un borde de una casilla más
+  if (m.cells?.includes('b'))
+    for (let y = Math.max(0, y0 - 1); y < Math.min(m.h, y1 + 1); y++)
+      for (let x = Math.max(0, x0 - 1); x < Math.min(m.w, x1 + 1); x++) {
+        if (m.cells[y * m.w + x] !== 'b') continue;
+        const r = hash(x, y),
+          s = 1.3 + ((r * 13) % 1) * 0.75,
+          v = Math.floor(r * 997) % 5,
+          mueve = (n) => 0.5 - s / 2 + (n - 0.5) * 0.6;
+        arbol(g, x + mueve(r), y + mueve(hash(y + 31, x)), s, s, COPAS[v % 3], v, z * dpr < 22);
+      }
+  for (const o of enOrden(m.props)) pintar(g, o);
   for (const d of m.draws || []) shape(g, d, z);
   if (m.grid !== false && z > 9) {
     g.strokeStyle = m.img ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.09)';

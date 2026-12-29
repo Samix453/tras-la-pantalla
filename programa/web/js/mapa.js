@@ -1,4 +1,4 @@
-// Mapa de combate: fichas, terreno, niebla, dibujo, medidas y plantillas.
+// Mapa de combate: fichas, terreno, casas y muebles, niebla, dibujo, medidas y plantillas.
 import {
   S,
   h,
@@ -28,6 +28,17 @@ import {
   $$,
 } from './nucleo.js';
 import { paint, TERR, TAM, meters, at as cellAt } from './lamina.js';
+import {
+  OBJETOS,
+  PRESETS,
+  MADERAS,
+  TELAS,
+  montar,
+  pintar,
+  enOrden,
+  conContenido,
+  recolocar,
+} from './objetos.js';
 import { entries, fight, join, state, applyHp, condMenu, saveEntry, newFight } from './mesa.js';
 import { allCreatures, creature, statblock } from './criaturas.js';
 import { sheet, hpEdit } from './personajes.js';
@@ -37,6 +48,7 @@ let tool = 'mover',
   brush = 1,
   terr = 's',
   tpl = 'circulo',
+  caja = 'Casas',
   color = '#d9604f';
 /** Fichas con los datos vivos del combate o del personaje al que apuntan. */
 export function resolve(m) {
@@ -124,6 +136,7 @@ export function view(root, id) {
     ['mover', 'mano', 'Mover', 'V'],
     ['medir', 'regla', 'Medir', 'M'],
     ['pintar', 'pincel', 'Terreno', 'T'],
+    ['objetos', 'casa', 'Casas y muebles', 'O'],
     ['niebla', 'niebla', 'Niebla', 'F'],
     ['dibujar', 'lapiz', 'Dibujar', 'L'],
     ['area', 'plantilla', 'Área', 'A'],
@@ -163,6 +176,7 @@ export function view(root, id) {
     cam = views[m.id],
     drag = null,
     sel = null,
+    obj = null,
     meas = null,
     ghost = null,
     raf = 0,
@@ -172,9 +186,18 @@ export function view(root, id) {
     moveAt = null;
   const store = (now) => save('maps', m, { quiet: true, wait: now ? 0 : 250 });
   const snap = () => {
-    const { tokens, draws, cells, seen, fog, w, h: hh } = m;
+    const { tokens, draws, props, cells, seen, fog, w, h: hh } = m;
     undo.push(
-      JSON.stringify({ tokens, draws, cells: cells ?? null, seen: seen ?? null, fog: !!fog, w, h: hh }),
+      JSON.stringify({
+        tokens,
+        draws,
+        props: props ?? [],
+        cells: cells ?? null,
+        seen: seen ?? null,
+        fog: !!fog,
+        w,
+        h: hh,
+      }),
     );
     if (undo.length > 60) undo.shift();
   };
@@ -189,6 +212,18 @@ export function view(root, id) {
   const wake = () => {
     raf ||= requestAnimationFrame(draw);
   };
+  const cartel = (z, t, x, y) => {
+    const f = 17 / z;
+    g.font = `700 ${f}px ${css.fontFamily}`;
+    const w = g.measureText(t).width + f * 0.7;
+    g.fillStyle = css.getPropertyValue('--panel');
+    g.fillRect(x + f * 0.8, y - f * 1.7, w, f * 1.5);
+    g.fillStyle = css.getPropertyValue('--tinta');
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillText(t, x + f * 1.15, y - f * 0.92);
+  };
+  const metros = (n) => String(Math.round(n * 15) / 10).replace('.', ',');
   const draw = () => {
     raf = 0;
     if (!live || !W) return;
@@ -213,6 +248,22 @@ export function view(root, id) {
           g.setLineDash([5 / z, 4 / z]);
           g.strokeRect(s.x + 0.02, s.y + 0.02, s.s - 0.04, s.s - 0.04);
           g.setLineDash([]);
+        }
+        const o = elegido();
+        if (o) {
+          g.strokeStyle = css.getPropertyValue('--tinta');
+          g.lineWidth = 2 / z;
+          g.setLineDash([5 / z, 4 / z]);
+          g.strokeRect(o.x, o.y, o.w, o.h);
+          g.setLineDash([]);
+          for (const [dx, dy] of asas(o)) {
+            const k = 5 / z,
+              [x, y] = [o.x + (o.w * (dx + 1)) / 2, o.y + (o.h * (dy + 1)) / 2];
+            g.fillStyle = css.getPropertyValue('--viva');
+            g.fillRect(x - k, y - k, 2 * k, 2 * k);
+            g.strokeRect(x - k, y - k, 2 * k, 2 * k);
+          }
+          if (drag?.asa) cartel(z, `${metros(o.w)} × ${metros(o.h)} m`, o.x + o.w, o.y);
         }
         if (['pintar', 'niebla'].includes(tool) && moveAt && !drag?.pan) {
           const o = Math.floor(brush / 2);
@@ -239,16 +290,7 @@ export function view(root, id) {
             g.stroke();
           }
           if (d) {
-            const f = 17 / z,
-              t = String(d).replace('.', ',') + ' m';
-            g.font = `700 ${f}px ${css.fontFamily}`;
-            const w = g.measureText(t).width + f * 0.7;
-            g.fillStyle = css.getPropertyValue('--panel');
-            g.fillRect(L.b.x + f * 0.8, L.b.y - f * 1.7, w, f * 1.5);
-            g.fillStyle = css.getPropertyValue('--tinta');
-            g.textAlign = 'left';
-            g.textBaseline = 'middle';
-            g.fillText(t, L.b.x + f * 1.15, L.b.y - f * 0.92);
+            cartel(z, String(d).replace('.', ',') + ' m', L.b.x, L.b.y);
           }
         }
         if (ping) {
@@ -290,6 +332,140 @@ export function view(root, id) {
     resolve(m)
       .reverse()
       .find((t) => p.x >= t.x && p.x < t.x + t.s && p.y >= t.y && p.y < t.y + t.s);
+  // ---- casas y muebles
+  const elegido = () => tool === 'objetos' && obj && (m.props || []).find((o) => o.id === obj);
+  const sobre = (p) =>
+    enOrden(m.props).findLast((o) => p.x >= o.x && p.x <= o.x + o.w && p.y >= o.y && p.y <= o.y + o.h);
+  /** Por dónde se estira: esquinas y lados, o solo las puntas si es una tira fina. */
+  const asas = (o) => {
+    const X = o.w * cam.z > 34,
+      Y = o.h * cam.z > 34,
+      l = [];
+    for (const dx of [-1, 0, 1])
+      for (const dy of [-1, 0, 1])
+        if ((dx || dy) && (X || Y ? (X || !dx) && (Y || !dy) : dx && dy)) l.push([dx, dy]);
+    return l;
+  };
+  const asaEn = (o, p) =>
+    asas(o)
+      .map((a) => [
+        a,
+        Math.hypot(p.x - o.x - (o.w * (a[0] + 1)) / 2, p.y - o.y - (o.h * (a[1] + 1)) / 2) * cam.z,
+      ])
+      .filter((a) => a[1] < 13)
+      .sort((a, b) => a[1] - b[1])[0]?.[0];
+  const cuarto = (n) => Math.round(n * 4) / 4;
+  const dentro = (o, x, y) => ({
+    x: clamp(x, 0.5 - o.w, m.w - 0.5),
+    y: clamp(y, 0.5 - o.h, m.h - 0.5),
+  });
+  const elegir = (id) => {
+    obj = id;
+    drawInfo();
+    wake();
+  };
+  const colocar = (e) => {
+    const { w, h: hh, os } = montar(e);
+    let x = Math.round((W / 2 - cam.x) / cam.z - w / 2),
+      y = Math.round((H / 2 - cam.y) / cam.z - hh / 2);
+    while ((m.props || []).some((o) => o.k === os[0].k && o.x === x && o.y === y)) {
+      x += 1;
+      y += 1;
+    }
+    snap();
+    const n = os.map((o) => ({ ...o, id: uid(), x: o.x + x, y: o.y + y }));
+    (m.props ||= []).push(...n);
+    store(true);
+    elegir(n[0].id);
+  };
+  const quitarObj = () => {
+    const o = elegido();
+    if (!o) return;
+    snap();
+    const van = new Set(conContenido(m.props, o));
+    m.props = m.props.filter((x) => !van.has(x));
+    store(true);
+    elegir(null);
+  };
+  const duplicarObj = () => {
+    const o = elegido();
+    if (!o) return;
+    snap();
+    const n = conContenido(m.props, o).map((x) => ({ ...x, id: uid(), x: x.x + 1, y: x.y + 1 }));
+    m.props.push(...n);
+    store(true);
+    elegir(n[0].id);
+  };
+  const girarObj = () => {
+    const o = elegido();
+    if (!o) return;
+    snap();
+    const cx = o.x + o.w / 2,
+      cy = o.y + o.h / 2,
+      ax = cuarto(cx - o.h / 2) - (cx - o.h / 2),
+      ay = cuarto(cy - o.w / 2) - (cy - o.w / 2);
+    for (const c of conContenido(m.props, o)) {
+      const dx = c.x + c.w / 2 - cx,
+        dy = c.y + c.h / 2 - cy;
+      [c.w, c.h] = [c.h, c.w];
+      c.x = cx - dy - c.w / 2 + ax;
+      c.y = cy + dx - c.h / 2 + ay;
+      c.r = ((c.r || 0) + 1) % 4;
+    }
+    store(true);
+    wake();
+  };
+  const colorObj = (o, k, title, muestras) => {
+    let puesto = false;
+    const pon = (v) => {
+      if (!puesto) snap();
+      puesto = true;
+      // se busca otra vez: deshacer cambia los objetos por copias
+      const x = m.props.find((y) => y.id === o.id);
+      if (x) x[k] = v;
+      wake();
+    };
+    const fin = () => {
+      puesto = false;
+      store(true);
+    };
+    const libre = h('input', {
+      type: 'color',
+      value: o[k] || OBJETOS[o.k][k === 'c' ? 3 : 4],
+      title: title + ': otro color',
+      'aria-label': title + ': otro color',
+      oninput: (e) => pon(e.target.value),
+      onchange: fin,
+    });
+    return h(
+      'div.colores',
+      { role: 'group', 'aria-label': title },
+      muestras.map((v) =>
+        h('button', {
+          type: 'button',
+          title,
+          'aria-label': `${title} ${v}`,
+          style: { background: v },
+          onclick: () => {
+            pon(v);
+            fin();
+            libre.value = v;
+          },
+        }),
+      ),
+      libre,
+    );
+  };
+  const mini = (e) => {
+    const { name, w, h: hh, os } = montar(e),
+      L = 112,
+      c = h('canvas', { width: L, height: L }),
+      q = c.getContext('2d'),
+      z = Math.min(L * 0.88, (L * 0.9) / Math.max(w, hh, 1));
+    q.setTransform(z, 0, 0, z, (L - w * z) / 2, (L - hh * z) / 2);
+    enOrden(os).forEach((o) => pintar(q, o));
+    return h('button', { type: 'button', title: name, 'aria-label': name, onclick: () => colocar(e) }, c);
+  };
   const half = (p) => ({ x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 });
 
   function drawTools() {
@@ -305,6 +481,7 @@ export function view(root, id) {
             onclick: () => {
               tool = k;
               meas = null;
+              drawInfo();
               drawTools();
               wake();
             },
@@ -400,6 +577,16 @@ export function view(root, id) {
           ),
         ),
         sizes(),
+      ],
+      objetos: () => [
+        seg(
+          caja,
+          Object.keys(PRESETS).map((k) => [k, k]),
+          (v) => {
+            caja = v;
+          },
+        ),
+        h('div.muestrario', PRESETS[caja].map(mini)),
       ],
       niebla: () => [
         seg(
@@ -508,7 +695,7 @@ export function view(root, id) {
   }
   cv.oncontextmenu = (e) => {
     e.preventDefault();
-    const t = hit(at(e));
+    const t = tool !== 'objetos' && hit(at(e));
     if (t) {
       sel = t.id;
       drawInfo();
@@ -526,6 +713,18 @@ export function view(root, id) {
       s.ping = { x: p.x, y: p.y, id: uid() };
       save('shared', s, { wait: 0, quiet: true });
       return wake();
+    }
+    if (tool === 'objetos' && e.button === 0 && !space) {
+      const el = elegido(),
+        asa = el && asaEn(el, p),
+        o = asa ? el : sobre(p);
+      if (o) {
+        const van = conContenido(m.props, o).map((c) => ({ c, de: { ...c } }));
+        drag = { obj: o, de: { ...o }, van, asa, p };
+        return elegir(o.id);
+      }
+      drag = { pan: true, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
+      return;
     }
     const t = tool === 'mover' && e.button === 0 && hit(p);
     if (e.button === 1 || space || (tool === 'mover' && !t)) {
@@ -579,7 +778,21 @@ export function view(root, id) {
     const p = (moveAt = at(e));
     if (!drag) {
       if (tool === 'mover') cv.style.cursor = hit(p) ? 'grab' : '';
-      else if (tool !== 'medir') wake();
+      else if (tool === 'objetos') {
+        const o = elegido(),
+          a = o && asaEn(o, p);
+        cv.style.cursor = a
+          ? !a[0]
+            ? 'ns-resize'
+            : !a[1]
+              ? 'ew-resize'
+              : a[0] === a[1]
+                ? 'nwse-resize'
+                : 'nesw-resize'
+          : sobre(p)
+            ? 'grab'
+            : '';
+      } else if (tool !== 'medir') wake();
       return;
     }
     if (drag.pan) {
@@ -592,6 +805,28 @@ export function view(root, id) {
         x: clamp(Math.round((p.x - drag.dx) / k) * k, 0, m.w - s),
         y: clamp(Math.round((p.y - drag.dy) / k) * k, 0, m.h - s),
       };
+    } else if (drag.obj) {
+      const { obj: o, de, van, asa } = drag,
+        n = { ...de };
+      if (asa) {
+        const min = o.k === 'planta' ? 2 : 0.25;
+        for (const [i, x, w] of [
+          [0, 'x', 'w'],
+          [1, 'y', 'h'],
+        ]) {
+          if (!asa[i]) continue;
+          const borde = cuarto(de[x] + (asa[i] > 0 ? de[w] : 0) + p[x] - drag.p[x]);
+          n[w] = clamp(asa[i] > 0 ? borde - de[x] : de[x] + de[w] - borde, min, 120);
+          if (asa[i] < 0) n[x] = de[x] + de[w] - n[w];
+        }
+      } else Object.assign(n, dentro(de, cuarto(de.x + p.x - drag.p.x), cuarto(de.y + p.y - drag.p.y)));
+      if (!drag.movido && ['x', 'y', 'w', 'h'].every((k) => n[k] === de[k])) return;
+      if (!drag.movido) snap();
+      drag.movido = true;
+      for (const { c, de: d } of van)
+        if (c === o) Object.assign(o, { x: n.x, y: n.y, w: n.w, h: n.h });
+        else if (asa) Object.assign(c, recolocar(d, de, n));
+        else Object.assign(c, { x: d.x + n.x - de.x, y: d.y + n.y - de.y });
     } else if (drag.meas) meas.b = { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 };
     else if (drag.brush) {
       const d = Math.max(1, Math.ceil(Math.hypot(p.x - drag.last.x, p.y - drag.last.y) * 1.5));
@@ -623,6 +858,8 @@ export function view(root, id) {
       snap();
       Object.assign(d.t.t, d.pos);
       store(true);
+    } else if (d.obj) {
+      if (d.movido) store(true);
     } else if (d.brush) {
       store();
       if (tool === 'niebla') store(true);
@@ -642,6 +879,7 @@ export function view(root, id) {
       }
       ghost = null;
     }
+    if (d.pan && tool === 'objetos' && Math.abs(cam.x - d.cx) + Math.abs(cam.y - d.cy) < 3) elegir(null);
     if (d.pan && tool === 'mover' && Math.abs(cam.x - d.cx) + Math.abs(cam.y - d.cy) < 3 && sel) {
       sel = null;
       drawInfo();
@@ -679,11 +917,33 @@ export function view(root, id) {
     if (t) {
       tool = t[0];
       drawTools();
+      drawInfo();
       return wake();
+    }
+    const mv = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    if (tool === 'objetos') {
+      const o = elegido();
+      if (!o) return;
+      if (e.key === 'Delete') quitarObj();
+      else if (e.key === 'Escape') elegir(null);
+      else if (e.key.toLowerCase() === 'r') girarObj();
+      else if (mv && e.target === cv) {
+        e.preventDefault();
+        const n = dentro(o, o.x + mv[0] / 4, o.y + mv[1] / 4),
+          dx = n.x - o.x,
+          dy = n.y - o.y;
+        snap();
+        for (const c of conContenido(m.props, o)) {
+          c.x += dx;
+          c.y += dy;
+        }
+        store();
+        wake();
+      }
+      return;
     }
     const k = resolve(m).find((x) => x.id === sel);
     if (!k) return;
-    const mv = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
     if (mv && e.target === cv) {
       e.preventDefault();
       snap();
@@ -875,6 +1135,21 @@ export function view(root, id) {
     );
   }
   function drawInfo() {
+    if (tool === 'objetos') {
+      const o = elegido();
+      info.hidden = !o;
+      if (!o) return info.replaceChildren();
+      const [, , , c, t, que] = OBJETOS[o.k];
+      return info.replaceChildren(
+        ...[
+          c && colorObj(o, 'c', 'Madera', MADERAS),
+          t && colorObj(o, 't', que, TELAS),
+          ib('girar', 'Girar (R)', girarObj),
+          ib('copiar', 'Duplicar', duplicarObj),
+          ib('basura', 'Quitar (Supr)', quitarObj),
+        ].filter(Boolean),
+      );
+    }
     const t = sel && resolve(m).find((x) => x.id === sel);
     info.hidden = !t;
     if (!t) return info.replaceChildren();
@@ -998,6 +1273,7 @@ export function view(root, id) {
             m.seen = re(m.seen, '0');
             if (m.img) {
               const k = w / m.w;
+              for (const o of m.props || []) for (const q of ['x', 'y', 'w', 'h']) o[q] *= k;
               for (const p of [...(m.tokens || []), ...(m.draws || []).flatMap((d) => d.p)]) {
                 p.x *= k;
                 p.y *= k;

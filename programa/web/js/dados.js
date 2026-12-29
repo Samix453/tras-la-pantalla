@@ -65,8 +65,10 @@ const listeners = [];
 /** Tira y apunta. Devuelve el total. */
 export function throwDice(expr, label = '') {
   let e = expr;
+  let advantage = 0;
   if (mode && /(^|[^\d])1?d20(?!\d|k)/.test(e)) {
     e = e.replace(/(^|[^\d])1?d20(?!\d|k)/, (_, p) => `${p}2d20${mode > 0 ? 'kh1' : 'kl1'}`);
+    advantage = mode;
     setMode(0);
   }
   const r = roll(e),
@@ -76,6 +78,7 @@ export function throwDice(expr, label = '') {
     {
       id: uid(),
       label,
+      advantage,
       expr: expr.replace(/\s+/g, ''),
       total: r.total,
       parts: r.parts,
@@ -135,18 +138,24 @@ export const check = (n, label, text) =>
     text ?? sign(n),
   );
 
+// Contorno y aristas. La zona central queda libre para el resultado.
 const SHAPE = {
-  4: 'M12 3L22 20H2z',
-  6: 'M4 4h16v16H4z',
-  8: 'M12 1l10 11-10 11L2 12z',
-  10: 'M12 1l10 9-10 13L2 10z',
-  12: 'M12 1.500l10 7.300-3.800 11.700H5.800L2 8.800z',
-  20: 'M12 1l10 5.500v11L12 23 2 17.500v-11z',
-  100: 'M12 1a11 11 0 100 22 11 11 0 000-22z',
+  4: ['M12 2L23 21H1Z', 'M12 2V7M1 21L7 17M23 21L17 17'],
+  6: ['M3 5L8 2H21V18L17 22H3Z', 'M3 5H17V22M17 5L21 2'],
+  8: ['M12 1L22 12L12 23L2 12Z', 'M2 12L8 7H16L22 12L16 17H8Z'],
+  10: ['M12 1L22 9L19 17L12 23L5 17L2 9Z', 'M2 9L12 6L22 9M5 17L12 19L19 17M12 1V6M12 19V23'],
+  12: ['M12 1L20 5L23 14L17 22H7L1 14L4 5Z', 'M12 5L20 10L17 18H7L4 10ZM12 1V5M4 5V10M20 5V10M7 18V22M17 18V22'],
+  20: ['M12 1L22 6V18L12 23L2 18V6Z', 'M2 6L12 4L22 6L19 18H5L2 6M5 18L12 4L19 18M12 23L5 18H2M12 23L19 18H22'],
+  100: ['M12 1A11 11 0 1 1 12 23A11 11 0 1 1 12 1', 'M4 9L9 4H15L20 9M4 15L9 20H15L20 15'],
 };
 const die = (faces, text, cls = '') => {
-  const s = h('span.dado', { class: cls });
-  s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SHAPE[faces] || SHAPE[100]}"/></svg>`;
+  const s = h('span.dado', {
+    class: cls,
+    'data-d': faces,
+    title: cls === 'fuera' ? 'Descartado' : 'd' + faces,
+  });
+  const [outline, edges] = SHAPE[faces] || SHAPE[100];
+  s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${outline}"/><path class="aristas" d="${edges}"/></svg>`;
   s.append(h('b', String(text)));
   return s;
 };
@@ -162,14 +171,17 @@ function drawLog(fresh) {
         h(
           'div',
           h('span', r.label || r.expr),
+          !!r.advantage && h('small.modo', r.advantage > 0 ? 'Ventaja' : 'Desventaja'),
           h(
             'div.caras',
             r.parts.flatMap((p) =>
-              p.ds ? p.ds.map((d) => die(p.faces, d.v, d.on ? '' : 'fuera')) : [h('span', sign(p.n))],
+              p.ds
+                ? [...(p.neg ? [h('span', '−')] : []), ...p.ds.map((d) => die(p.faces, d.v, d.on ? '' : 'fuera'))]
+                : [h('span', sign(p.n))],
             ),
           ),
         ),
-        h('strong', String(r.total)),
+        h('strong', { 'aria-live': !i ? 'polite' : null }, String(r.total)),
         S.c &&
           ib('pantalla', 'Mostrar a los jugadores', () => {
             const s = get('shared', 'shared') || { id: 'shared' };
@@ -179,23 +191,23 @@ function drawLog(fresh) {
       ),
     ),
   );
+  if (fresh) logBox.scrollTop = 0;
 }
 export function openTray(on = !document.body.classList.contains('con-dados')) {
   if (!tray) build();
   document.body.classList.toggle('con-dados', on);
   tray.inert = !on;
+  $('#menu .boton-dados')?.setAttribute('aria-pressed', String(on));
   localStorage.dados = on ? 1 : '';
   if (on) drawLog();
 }
 function build() {
-  const pool = {};
   const go = () => {
     const e = inp.value.trim();
     if (!e) return;
     try {
       throwDice(e);
       inp.value = '';
-      for (const k in pool) delete pool[k];
       inp.setCustomValidity('');
     } catch (x) {
       inp.setCustomValidity(x.message);
@@ -232,15 +244,21 @@ function build() {
     );
   listeners.push(drawAdv);
   drawAdv();
-  logBox = h('ol.tiradas');
+  logBox = h('ol.tiradas', { 'aria-label': 'Historial de tiradas' });
   tray = h(
     'aside.bandeja',
     { 'aria-label': 'Dados' },
+    h('header', icon('dados'), h('h2', 'Dados'), ib('x', 'Cerrar dados', () => openTray(false))),
     h(
       'div.dados',
       [4, 6, 8, 10, 12, 20, 100].map((n) =>
         h('button', { type: 'button', 'aria-label': `Añadir d${n}`, onclick: () => push(n) }, die(n, n)),
       ),
+      ib('borrar', 'Limpiar tirada', () => {
+        inp.value = '';
+        inp.setCustomValidity('');
+        inp.focus();
+      }),
     ),
     adv,
     h(
@@ -261,7 +279,6 @@ function build() {
         save('rolls', { id: 'log', items: [] }, { quiet: true });
         drawLog();
       }),
-      ib('x', 'Cerrar dados', () => openTray(false)),
     ),
   );
   document.body.append(tray);

@@ -310,6 +310,7 @@ export function view(root) {
       return h(
         'li',
         {
+          'aria-current': on ? 'step' : null,
           class: [
             on && 'turno',
             x.id === sel && 'elegida',
@@ -354,7 +355,7 @@ export function view(root) {
           },
           x.img
             ? h('img', { src: x.img, alt: '', referrerpolicy: 'no-referrer' })
-            : icon(x.pc ? 'persona' : 'enemigo'),
+            : icon(x.pc ? 'personajes' : 'bestiario'),
           h('b', x.name),
           x.m?.hidden && icon('ojono'),
         ),
@@ -591,15 +592,16 @@ export function view(root) {
                           'button.btn.pri',
                           {
                             type: 'button',
-                            title: 'N',
+                            title: 'Siguiente turno (N)',
                             onclick: () => {
                               next(e);
                               draw();
                             },
                           },
                           'Siguiente turno',
+                          icon('der'),
                         ),
-                        h('span.ronda', `Ronda ${e.round}`),
+                        h('span.ronda', 'Ronda ', h('b', String(e.round))),
                       ]
                     : all.length > 0 && btn('Tirar iniciativa', () => start(e), { class: 'pri' }),
                   btn('Enemigo', pickEnemy, {}, 'mas'),

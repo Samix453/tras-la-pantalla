@@ -1,0 +1,197 @@
+/* Mesa. El marco identifica el turno, el fondo identifica la ficha abierta. */
+.mesa .orden { border: 0; padding-inline: .65rem; background: color-mix(in srgb,var(--fondo) 43%,transparent) }
+.mesa > .detalle { background: color-mix(in srgb,var(--panel) 64%,transparent); border-left: 1px solid var(--raya) }
+.orden > .pestanas { padding: .8rem 0 0; background: var(--cristal); backdrop-filter: blur(12px) }
+.mando { padding: .8rem 0; gap: .42rem }
+.mando .btn { padding-inline: .58rem }
+.mando .btn.pri .ico { width: .84em }
+.ronda { font: italic 500 1rem var(--texto); color: var(--tinta2); white-space: nowrap }
+.ronda b { font: 600 1.4rem var(--titulo); color: var(--tinta) }
+.mando .dific { font-size: .87rem; padding: .13rem .5rem; border-radius: 0 }
+.mando .d4 { color: var(--mal); background: transparent; border-color: currentColor }
+.filas-mesa > li {
+  --equipo: var(--viva);
+  background: color-mix(in srgb,var(--panel) 78%,transparent);
+  border: 1px solid var(--raya);
+  padding: .6rem .45rem .48rem .6rem;
+  margin: .35rem .15rem;
+  border-radius: var(--radio);
+  grid-template-areas: 'ini quien mini pg mas' 'ini quien mini vida mas' 'ini est est est est';
+  grid-template-columns: auto minmax(0,1fr) auto auto auto;
+  gap: .1rem .42rem;
+}
+.filas-mesa > .enemigo { --equipo: var(--mal) }
+.filas-mesa > li:hover, .filas-mesa > .elegida { background: var(--panel2) }
+.filas-mesa > .elegida .quien b { color: var(--oro) }
+.filas-mesa > li.turno {
+  border-color: var(--oro);
+  background: linear-gradient(100deg,var(--halo) -65%,var(--panel) 62%),var(--ondas);
+  box-shadow: var(--foco);
+}
+.filas-mesa > li.turno::before {
+  content: '';
+  grid-area: ini;
+  justify-self: start;
+  transform: translateX(-.6rem);
+  border-block: .34rem solid transparent;
+  border-left: .35rem solid var(--oro);
+}
+.filas-mesa .ini[type=number] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--tinta2);
+  width: 1.95rem !important;
+  font: 600 1.22rem var(--titulo);
+}
+.filas-mesa .turno .ini[type=number] { color: var(--oro) }
+.filas-mesa .ini[type=number]:is(:focus,:hover) { border-color: var(--filete); background: var(--fondo) }
+.quien > :is(img,.ico):first-child {
+  width: 2.15rem; height: 2.15rem; border-radius: 50%; margin: 0;
+  border: 1px solid color-mix(in srgb,var(--equipo) 60%,transparent);
+  color: var(--equipo);
+}
+.quien > .ico:first-child { padding: .36rem; background: color-mix(in srgb,var(--equipo) 8%,var(--fondo)) }
+.quien { gap: .45rem }
+.quien b { font-size: 1.08rem }
+.filas-mesa > li > .vida { margin: 0 .25rem; height: .23rem; background: var(--raya); border-radius: 1px }
+.filas-mesa .pg-num { min-width: 4.3rem }
+.pg-ctl .cura { color: var(--viva) }
+.pg-ctl .dano { color: var(--mal) }
+.pg-ctl input[type=number] { padding-inline: .12em; width: 2.6rem }
+.estados:has(.chapa) { padding-top: .35rem }
+.chapa { font-size: .9rem; font-style: italic }
+.muerte { flex-wrap: wrap }
+.muerte .btn { padding-inline: .45em }
+@container (max-width: 34rem) {
+  .filas-mesa > li { column-gap: .24rem; padding-inline: .45rem }
+  .mini { gap: .1rem; grid-template-columns: 1.6rem 1.6rem }
+  .quien b { font-size: 1rem }
+  .quien > :is(img,.ico):first-child { width: 1.8rem; height: 1.8rem }
+  .mando { gap: .4rem }
+  .mando .btn { padding-inline: .45em }
+  .filas-mesa .pg-num { min-width: 3.75rem }
+  .filas-mesa > li.turno::before { transform: translateX(-.44rem) }
+}
+@container (max-width: 30rem) {
+  .filas-mesa > li {
+    grid-template-areas: 'ini quien mini mas' 'ini pg pg mas' 'ini vida vida mas' 'est est est est';
+    grid-template-columns: auto minmax(0,1fr) auto auto;
+    row-gap: .2rem;
+  }
+  .filas-mesa .pg-num { flex: 1; text-align: left }
+  .filas-mesa .muerte { justify-content: flex-start }
+}
+@container (max-width: 20rem) {
+  .filas-mesa > li {
+    grid-template-areas: 'ini quien quien mas' 'mini mini mini mini' 'pg pg pg pg' 'vida vida vida vida' 'est est est est';
+  }
+  .mini { display: flex; gap: 1rem }
+  .mini div { display: flex; gap: .35rem; align-items: center }
+  .quien > :is(img,.ico):first-child { display: none }
+}
+@media (max-width:1100px) {
+  .mesa > .detalle { border-left: 0 }
+}
+
+/* Ficha del grupo */
+.fichas { gap: .8rem; container-type: inline-size }
+.fichas .pj { min-width: 0; grid-template-columns: minmax(0,1fr); gap: .8rem }
+.caras-pj { gap: .35rem; padding-bottom: .55rem; border-bottom: 1px solid var(--raya) }
+.caras-pj a { min-height: 2.3rem; padding-block: .1rem; font-style: italic; background: var(--cristal); overflow-wrap: anywhere }
+.caras-pj a[aria-current] { border-color: var(--oro); box-shadow: var(--foco); color: var(--oro) }
+.caras-pj img { width: 2rem; height: 2rem }
+.caras-pj .ico { font-size: 1.25rem }
+.pj > header h1 { font-size: 1.95rem; overflow-wrap: anywhere }
+.pj .linea { font-style: italic }
+.aventurero { border-radius: 50%; outline: 1px solid var(--oro); outline-offset: 3px; margin: .23rem }
+.aventurero:not(:has(img)) { background: var(--fondo) url('../viajero.svg') center/cover }
+.aventurero .ico { opacity: 0 }
+.aventurero:is(:focus-visible,:hover) .ico { opacity: 1; background: var(--cristal); width: 100%; height: 100%; padding: 1.2rem }
+.pj .vitales {
+  align-items: center;
+  gap: .7rem 1.35rem;
+  padding: .6rem .9rem;
+  background: var(--cristal);
+  border-block: 1px solid var(--raya);
+}
+.pj .vitales > .pg { flex: 1 1 12rem; max-width: 18rem; gap: .25rem }
+.pj .vitales .pg-num { margin-right: auto }
+.pj .pg .vida { height: .3rem; background: var(--raya) }
+.pj .vitales > .cifras { gap: .45rem 1.3rem; align-items: center; flex: 1 1 auto; justify-content: space-around }
+.pj .cifras > div { text-align: center; overflow-wrap: anywhere }
+.pj .vitales dd { font-size: 1.22rem; line-height: 1.3; font-weight: 600 }
+.pj .caract { gap: .32rem; border: 0 }
+.pj .caract > div { border: 1px solid var(--raya); background: var(--cristal); padding: .26rem 0 }
+.pj .caract > div:has(.tirar:is(:hover,:focus-visible)) { box-shadow: var(--foco) }
+.pj .caract span:first-child { letter-spacing: .12em; color: var(--tinta) }
+.pj .caract .tirar { font: 600 1.55rem/1.1 var(--titulo) }
+.pj .caract .tirar:hover { color: var(--oro); background: transparent }
+.defensa { display: grid; align-content: start; gap: 1rem }
+.pj .hoja h2 { font: italic 700 1.16rem var(--texto); color: var(--tinta); display: flex; gap: .7rem; align-items: center }
+.pj .hoja h2::after { content: ''; height: 1px; background: linear-gradient(90deg,var(--filete),transparent); flex: 1 }
+.pj .tiradas-t tr:nth-child(odd) { background: color-mix(in srgb,var(--tinta) 5%,transparent) }
+.pj .tiradas-t tr:hover { background: var(--activo) }
+.pj .tiradas-t :is(td,th) { padding: .16rem .45rem }
+.crear-pj legend { color: var(--tinta); font-style: italic }
+.crear-pj .marcas label { padding: .15rem .25rem }
+.crear-pj .marcas label:has(:checked) { background: var(--activo); color: var(--viva) }
+@container (max-width: 26rem) {
+  .pj .caract { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .pj .vitales { gap: .6rem; padding-inline: .45rem }
+  .pj .vitales > .cifras { gap: .5rem }
+  .pj .vitales > .pg { max-width: none }
+  .pj > header { flex-wrap: wrap }
+  .pj > header h1 { font-size: 1.5rem }
+}
+
+/* Bandeja y registro privado */
+.bandeja { overflow-y: auto }
+.bandeja > header { display: flex; align-items: center; gap: .55rem; color: var(--oro) }
+.bandeja > header h2 { flex: 1; font: 600 1.34rem var(--titulo); color: var(--tinta) }
+.bandeja > header .ib { font-size: .94rem }
+.bandeja .dados { gap: .3rem; justify-items: stretch }
+.bandeja .dados > button { width: 100%; aspect-ratio: 1; height: auto; display: grid; place-items: center; border-radius: var(--radio); background: var(--cristal) }
+.dados .dado { width: 2.85rem; height: 2.85rem }
+.dado svg { stroke-width: .8; fill: var(--panel2) }
+.dados .dado svg { stroke: var(--tinta2) }
+.dado .aristas { fill: none; stroke-width: .62; opacity: .7 }
+.dado b { text-shadow: 0 1px 3px var(--fondo); font-size: .94rem }
+.dado[data-d="4"] b { transform: translateY(14%) }
+.dado[data-d="6"] b { transform: translate(-13%,6%) }
+.dado[data-d="100"] b { font-size: .8rem }
+.dados button:hover .dado svg { stroke: var(--oro) }
+.dados button:hover .dado b { color: var(--oro) }
+.bandeja > .par[role=group] { gap: .12rem }
+.bandeja > .par[role=group] .btn[aria-pressed=true] { background: var(--tinta); color: var(--fondo); box-shadow: none; border-color: var(--tinta) }
+.bandeja .tiradas { min-height: 5rem }
+.tiradas li { padding: .55rem .25rem; overflow-wrap: anywhere }
+.tiradas li:first-child { background: var(--activo); border-block: 1px solid var(--filete); padding: .65rem .35rem }
+.tiradas li:first-child > strong { font-size: 2.45rem }
+.tiradas li:first-child:not(.critico,.pifia) > strong { color: var(--oro) }
+.tiradas .caras { margin-top: .2rem }
+.caras .aristas { display: none }
+.caras .dado b { font-size: .77rem }
+.bandeja footer { justify-content: flex-end; border-top: 1px solid var(--raya) }
+.bandeja:has(.tiradas:empty) footer { display: none }
+@media (max-width: 400px) {
+  .con-dados .bandeja { max-width: 100vw; font-size: min(1rem, 5vw) }
+  .dados .dado { width: 100%; height: auto; aspect-ratio: 1 }
+}
+
+.tiradas .modo { display: block; font-style: italic; margin-top: .15rem }
+.tiradas .fuera.dado { opacity: .63; text-decoration: line-through }
+.tiradas .fuera b { text-decoration: line-through }
+.bandeja .tiradas li > strong { max-width: 45%; overflow-wrap: anywhere }
+.pj .dos { grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)) }
+.pj .dos :is(section,.defensa) { min-width: 0; overflow-wrap: anywhere }
+.pj .dos section { overflow-x: auto }
+.pj .tiradas-t button:focus-visible { outline-offset: -1px }
+@container (max-width: 30rem) {
+  .mando .ronda { margin-right: 0 }
+  .mando .dific { margin-left: auto }
+  .filas-mesa > li { padding-block: .4rem }
+}
+@media (max-width: 400px) {
+  .bandeja .dados > button { min-width: 0 }
+  .bandeja .dados { grid-template-columns: repeat(4,minmax(0,1fr)) }
+}

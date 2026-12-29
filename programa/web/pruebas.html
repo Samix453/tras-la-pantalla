@@ -6,6 +6,7 @@
   import { difficulty } from '/js/reglas.js';
   import { hurt } from '/js/personajes.js';
   import { clean } from '/js/nucleo.js';
+  import { PRESETS, OBJETOS, montar, conContenido, recolocar, pintar } from '/js/objetos.js';
   const out = [];
   let bad = 0;
   const eq = (n, a, b) => {
@@ -111,6 +112,56 @@
     ),
     false,
   );
+  {
+    const g = document.createElement('canvas').getContext('2d'),
+      todos = Object.values(PRESETS).flat().map(montar);
+    eq(
+      'todo objeto está en un grupo',
+      new Set(todos.flatMap((e) => e.os.map((o) => o.k))).size,
+      Object.keys(OBJETOS).length,
+    );
+    let fallos = 0;
+    for (const o of todos.flatMap((e) => e.os))
+      for (const r of [0, 1, 2, 3])
+        for (const [w, h] of [
+          [o.w, o.h],
+          [0.25, 0.25],
+          [9, 0.5],
+          [20, 20],
+        ])
+          try {
+            pintar(g, { ...o, r, w, h });
+          } catch {
+            fallos++;
+          }
+    eq('se dibujan a cualquier tamaño', fallos, 0);
+    let fuera = 0,
+      sueltos = 0;
+    for (const { w, h, os } of PRESETS.Casas.filter((e) => e.length === 4).map(montar)) {
+      const casa = os[0];
+      sueltos += os.length - conContenido(os, casa).length;
+      for (const [W, H] of [
+        [w * 2, h],
+        [w, h * 1.5],
+        [w - 1, h - 1],
+      ])
+        for (const o of os.slice(1)) {
+          const n = recolocar(o, casa, { ...casa, w: W, h: H });
+          if (n.x < -0.01 || n.y < -0.01 || n.x + n.w > W + 0.01 || n.y + n.h > H + 0.01) fuera++;
+        }
+    }
+    eq('la casa se lleva lo de dentro', sueltos, 0);
+    eq('nada se sale al estirar', fuera, 0);
+    const A = { x: 0, y: 0, w: 12, h: 10 },
+      B = { ...A, w: 24 };
+    eq(
+      'puerta de fuera en su muro',
+      recolocar({ k: 'puerta', x: 11.75, y: 4, w: 0.25, h: 1 }, A, B).x,
+      23.75,
+    );
+    eq('pared entera se estira', recolocar({ k: 'pared', x: 0.25, y: 5, w: 11.5, h: 0.25 }, A, B).w, 23.5);
+    eq('el mueble no crece', recolocar({ k: 'cama', x: 1, y: 1, w: 2, h: 2 }, A, B).w, 2);
+  }
   document.title = bad ? `${bad} MAL` : 'Todo bien';
   document.querySelector('#r').textContent = document.title + '\n\n' + out.join('\n');
 </script>

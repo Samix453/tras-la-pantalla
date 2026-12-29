@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96" viewBox="0 0 160 96">
+  <g fill="none" stroke="#ddd3ae" stroke-width="1.2" opacity=".055">
+    <g id="onda"><circle r="8"/><circle r="13"/><circle r="18"/><circle r="23"/><circle r="28"/><path d="M-32 0A32 32 0 0 1 32 0Q35 32 80 14M-36 0A36 36 0 0 1 36 0Q39 25 80 10M-40 0A40 40 0 0 1 40 0Q44 19 80 6M-44 0A44 44 0 0 1 44 0Q47 11 80 2"/></g>
+    <use href="#onda" x="80" y="48"/><use href="#onda"/><use href="#onda" x="160"/><use href="#onda" y="96"/><use href="#onda" x="160" y="96"/>
+  </g>
+</svg>

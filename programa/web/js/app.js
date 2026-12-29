@@ -56,16 +56,19 @@ function drawNav() {
   nav.hidden = !c;
   if (!c) return;
   document.title = c.name;
+  nav.classList.toggle('compacto', localStorage.menuCompacto === '1');
   nav.replaceChildren(
-    h('a.campana', { href: '#/', title: 'Cambiar de partida' }, c.name),
+    h('a.campana', { href: '#/', title: c.name + ' · Cambiar de partida', 'aria-label': c.name },
+      icon('sello'), h('span', c.name)),
     ...Object.entries(V).map(([k, [t]]) =>
       h(
         'a',
         {
           href: '#/' + k,
-          class: ['documentos', 'bestiario'].includes(k) ? 'corte' : '',
+          class: ['mundo', 'documentos', 'bestiario'].includes(k) ? 'corte' : '',
           'aria-current': k === route ? 'page' : null,
           title: t,
+          'aria-label': t,
         },
         icon(k),
         h('span', t),
@@ -73,8 +76,17 @@ function drawNav() {
     ),
     h(
       'div.pie',
+      ib('plegar', 'Menú compacto', () => {
+        nav.classList.toggle('compacto');
+        localStorage.menuCompacto = nav.classList.contains('compacto') ? '1' : '0';
+        drawNav();
+        $('.plegar', nav)?.focus();
+      }, { class: 'plegar', 'aria-pressed': String(nav.classList.contains('compacto')) }),
       ib('buscar', 'Buscar en todo (Ctrl+K)', find),
-      ib('dados', 'Dados (D)', () => openTray()),
+      ib('dados', 'Dados (D)', () => openTray(), {
+        class: 'boton-dados',
+        'aria-pressed': String(document.body.classList.contains('con-dados')),
+      }),
       ib('temas', 'Aspecto', themeDialog),
     ),
   );

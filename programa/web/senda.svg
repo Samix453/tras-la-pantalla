@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 56" preserveAspectRatio="none">
+  <path d="M25 2H395L418 28L395 54H25L2 28Z" fill="#141515" fill-opacity=".92" stroke="#ffe8aa" stroke-width="2"/>
+  <path d="M28 6H392L411 28L392 50H28L9 28Z" fill="none" stroke="#ffe8aa" stroke-opacity=".35"/>
+  <g fill="#fff1cd"><path id="a" d="M20 28L30 21L44 28L30 35ZM25 28L30 31L35 28L30 25Z" fill-rule="evenodd"/><use href="#a" transform="translate(420) scale(-1 1)"/></g>
+</svg>

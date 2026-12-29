@@ -23,7 +23,7 @@ import {
   uid,
 } from './nucleo.js';
 import { valdehueso } from './aventura.js';
-import { TEMAS, themeDialog } from './temas.js';
+import { themeDialog } from './temas.js';
 
 const KINDS = ['Campaña', 'One-shot', 'Historia'];
 export async function enter(id) {
@@ -133,11 +133,14 @@ export function portada(root) {
       },
     ]);
   const draw = () => {
-    const cs = [...list('campaigns')].sort((a, b) => (b.created || 0) - (a.created || 0));
+    const last = localStorage.campana;
+    const cs = [...list('campaigns')].sort((a, b) =>
+      Number(b.id === last) - Number(a.id === last) || (b.created || 0) - (a.created || 0),
+    );
     root.replaceChildren(
       h(
         'div.portada',
-        h('header', h('h1', 'Tras la Pantalla'), ib('temas', 'Aspecto', themeDialog)),
+        h('header', icon('sello'), h('h1', h('span', 'Tras la '), 'Pantalla')),
         cs.length > 0 &&
           h(
             'div.partidas',
@@ -149,7 +152,7 @@ export function portada(root) {
                   { type: 'button', onclick: () => enter(c.id) },
                   c.img
                     ? h('img', { src: c.img, alt: '' })
-                    : h('span.letra', { 'aria-hidden': 'true' }, c.name[0]),
+                    : null,
                   h('span', h('b', c.name), h('small', c.kind)),
                 ),
                 ib('puntos', `Más sobre ${c.name}`, (e) => more(e, c)),
@@ -158,15 +161,29 @@ export function portada(root) {
           ),
         h(
           'div.par',
-          btn('Partida nueva', create, { class: cs.length ? '' : 'pri' }, 'mas'),
-          btn('Aventura lista para jugar', () => make(valdehueso()), {}, 'mundo'),
-          btn('Importar', imp, {}, 'subirA'),
+          btn('Partida nueva', create, { class: cs.length ? '' : 'pri' }),
+          btn('Aventura lista para jugar', () => make(valdehueso())),
+          btn('Importar', imp),
+          btn('Aspecto', themeDialog),
         ),
       ),
     );
   };
   draw();
-  return { refresh: (c) => c === 'campaigns' && draw() };
+  const keys = (e) => {
+    if (!['ArrowUp', 'ArrowDown'].includes(e.key) || document.querySelector('dialog[open], .menu')) return;
+    const items = [...root.querySelectorAll('.partidas article > button:first-child, .par .btn')];
+    if (!items.length) return;
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement);
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    items[(i < 0 ? (step > 0 ? 0 : items.length - 1) : (i + step + items.length) % items.length)].focus();
+  };
+  addEventListener('keydown', keys);
+  return {
+    refresh: (c) => c === 'campaigns' && draw(),
+    destroy: () => removeEventListener('keydown', keys),
+  };
 }
 const START = (kind) => {
   const s = (n, b) => ({ id: uid(), name: n, body: b });

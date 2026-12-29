@@ -25,7 +25,7 @@ App de escritorio para dirigir D&D 5e. Un servidor local en Python (solo bibliot
 | --- | --- | --- |
 | Portada | `campanas.js`, `aventura.js` (la de ejemplo) | `portada.css` |
 | Mesa | `mesa.js` | `mesa.css` |
-| Mapa | `mapa.js` (manejo), `lamina.js` (dibujo) | `mapa-conexiones.css` |
+| Mapa | `mapa.js` (manejo), `lamina.js` (dibujo), `objetos.js` (casas, muebles y árboles) | `mapa-conexiones.css` |
 | Personajes | `personajes.js` | `ficha.css` |
 | Mundo y Documentos | `mundo.js`, `vinculos.js`, `editor.js` | `editor.css` |
 | Conexiones | `grafo.js` | `mapa-conexiones.css` |
@@ -34,6 +34,8 @@ App de escritorio para dirigir D&D 5e. Un servidor local en Python (solo bibliot
 | Arsenal, Conjuros, Reglas, Azar | `compendio.js`; textos en `reglas.js` y `azar.js` | `consulta.css` |
 | Dados | `dados.js` | `dados.css` |
 | Ventana de los jugadores | `jugadores.js`, `../jugadores.html` | `jugadores.css` |
+
+Para añadir un mueble o un tejado: una línea en `OBJETOS` (medidas y colores), su dibujo en `PINTA` y su sitio en `PRESETS`, todo en `objetos.js`.
 
 ### Lo común
 

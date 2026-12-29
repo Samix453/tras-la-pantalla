@@ -1,0 +1,158 @@
+/* El oro marca la selección y el jade conserva su significado en la partida. */
+:root {
+  --oro: var(--viva);
+  --halo: color-mix(in srgb, var(--oro) 32%, transparent);
+  --filete: color-mix(in srgb, var(--tinta) 38%, transparent);
+  --cristal: color-mix(in srgb, var(--fondo) 86%, transparent);
+  --marco: url('../senda.svg');
+  --ondas: url('../trazos.svg');
+  --foco: inset 0 0 0 2px var(--oro), inset 0 0 .75rem var(--halo), 0 0 .44rem var(--halo);
+}
+:root[data-tema='Horizonte'] { --oro: #ffda7e }
+.portada::after { background-image: var(--ondas), linear-gradient(90deg, transparent 26%,var(--cristal) 68%,var(--fondo)) }
+@media (max-width: 920px) {
+  .portada::after { background-image: var(--ondas), linear-gradient(var(--cristal), var(--cristal)) }
+}
+:root[data-tema='Pergamino'] .portada {
+  --tinta: #fff6db; --tinta2: #e6decb; --oro: #ffda7e; --fondo: #201b11; --cristal: #201b11dc;
+}
+:root[data-tema='Contraste'] .portada::after { background: var(--fondo) }
+@media screen {
+  :root[data-tema='Horizonte'] body:not(.publico):has(#menu:not([hidden])) {
+    background: linear-gradient(105deg, #07120ff5 5%, #101411ee 54%, #081311fa), url('../horizonte.png') center / cover;
+  }
+}
+#menu {
+  border: 0;
+  background: linear-gradient(to bottom, var(--halo) -65%,transparent 23%),
+    linear-gradient(var(--cristal),var(--cristal)), var(--ondas);
+}
+#menu > a:not(.campana), .btn, .pestanas [role=tab], .menu button, .temas .campo > span {
+  font-style: italic;
+  font-weight: 500;
+}
+#menu > a:not(.campana) {
+  color: var(--tinta);
+  background: linear-gradient(90deg, var(--panel2),var(--fondo) 33% 73%,var(--panel2));
+  border: 1px solid color-mix(in srgb,var(--raya) 55%,transparent);
+  margin-block-end: .21rem;
+  border-radius: .13rem;
+  flex-shrink: 0;
+}
+#menu > a:not(.campana) .ico { color: var(--tinta2); width: 1.05em }
+#menu > a:not(.campana):is(:hover,:focus-visible,[aria-current]),
+.filas a[aria-current], .temas .muestras [aria-pressed=true],
+.dados > button:is(:hover,:focus-visible), .resultados button.on {
+  color: var(--tinta);
+  background-color: var(--activo);
+  border-color: var(--oro);
+  box-shadow: var(--foco);
+  outline: none;
+}
+#menu > a:not(.campana):is([aria-current],:hover) .ico { color: var(--oro) }
+#menu .campana { color: var(--tinta); font-weight: 600 }
+#menu .campana .ico { color: var(--oro) }
+@media (min-width: 1251px) {
+  #menu:not(.compacto) > a:not(.campana) { margin-inline: .62rem; gap: .55rem }
+  #menu:not(.compacto) > a:not(.campana)::after {
+    content: ''; margin-left: auto; width: .44rem; height: .44rem;
+    transform: rotate(45deg); border: 1px solid var(--filete); flex: none;
+  }
+  #menu:not(.compacto) > a[aria-current]::after { background: var(--oro) }
+}
+@media (max-height: 760px) {
+  #menu > a:not(.campana) { padding-block: .16rem }
+  #menu > .corte { margin-top: .55rem }
+  #menu > .corte::before { top: -.43rem }
+}
+@media (max-width:760px) {
+  #menu > a:not(.campana) { margin: .2rem .1rem; padding: .56rem }
+}
+.lado, .bandeja, .flota, .menu, dialog {
+  background: var(--cristal);
+  backdrop-filter: blur(18px);
+}
+.lado { border-color: var(--raya) }
+.filas a { margin: .1rem .35rem; padding-inline: .55rem; border: 1px solid transparent }
+.filas a[aria-current] { border-color: var(--oro) }
+.filas a:hover { background-color: var(--panel2); color: var(--oro) }
+.filas h2 { color: var(--tinta2); letter-spacing: .1em; text-transform: uppercase; font-size: .78rem }
+.btn:not(.mal), .ib.pri {
+  border: 1px solid var(--filete);
+  border-radius: .12rem;
+  color: var(--tinta);
+  background: linear-gradient(90deg, var(--panel2),var(--cristal) 35% 65%,var(--panel2));
+}
+.btn.pri, .ib.pri, .btn[aria-pressed=true] {
+  border-color: var(--oro);
+  box-shadow: inset 0 0 0 1px var(--oro), inset 0 0 .55rem var(--halo);
+  color: var(--oro);
+}
+.btn:not(.mal,.portada .btn):is(:hover,:focus-visible), .ib:not(.dano):is(:hover,:focus-visible,[aria-pressed=true]),
+.menu > button:not(.malo):is(:hover,:focus-visible,.on), .flota select:focus-visible {
+  box-shadow: var(--foco);
+  border-color: var(--oro);
+  color: var(--tinta);
+  background-color: var(--panel2);
+  outline: none;
+}
+.menu button:hover small { color: inherit }
+.pestanas [role=tab] { border: 0; padding-block: .32rem }
+.pestanas [role=tab][aria-selected=true] {
+  color: var(--fondo); background: var(--tinta);
+  clip-path: polygon(.36rem 0,calc(100% - .36rem) 0,100% .36rem,100% 100%,0 100%,0 .36rem);
+  font-weight: 700;
+}
+.pestanas [role=tab]:focus-visible { box-shadow: inset 0 0 0 2px var(--oro) }
+.dados > button { border: 1px solid var(--raya); background: var(--fondo); padding: .1em }
+.dados .dado svg { stroke: var(--filete) }
+.dados button:hover .dado svg { stroke: var(--oro) }
+dialog, .menu, .flota { border-radius: .18rem; border: 1px solid var(--filete) }
+dialog::backdrop { backdrop-filter: blur(9px); background: #070b0c88 }
+.dlg > header { justify-content: center; position: relative; border: 0; padding: 0 2rem .7rem }
+.dlg > header .ib { position: absolute; right: 0 }
+.dlg > header h2 { font: italic 700 1.62rem/1.1 var(--texto); text-align: center; overflow-wrap: anywhere }
+.dlg > header::after, .portada header::after {
+  content: '';
+  height: 1rem;
+  width: min(13rem, 80%);
+  background: var(--tinta);
+  mask: url('../adorno.svg') center / contain no-repeat;
+}
+.dlg > header::after { position: absolute; bottom: -.57rem }
+.portada header::after { margin-top: .26em; height: .26em; background: var(--oro) }
+dialog:has(.temas) { width: min(43rem,94vw); background: var(--cristal) }
+.temas { gap: .85rem }
+.temas .muestras { gap: .45rem }
+.temas .muestras button { font: italic 500 1rem var(--texto); padding: .45rem .7rem; border-width: 1px }
+.temas .rejilla { grid-template-columns: minmax(0,1fr); gap: .3rem }
+.temas .campo {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  align-items: center;
+  background: color-mix(in srgb,var(--tinta) 10%, transparent);
+  padding: .14rem .2rem .14rem .8rem;
+}
+.temas .campo > span { color: var(--tinta); font-size: 1rem }
+.temas .campo:focus-within { background: color-mix(in srgb,var(--tinta) 22%, transparent) }
+.temas .campo :is(input, select) { margin: 0; min-height: 1.95rem; padding-block: .14rem; text-align: center; border-radius: 0 }
+.temas .campo :is(select,input):focus-visible { box-shadow: var(--foco); outline: none }
+.temas .campo input[type=color] { height: 1.95rem; padding-inline: .4rem; background: var(--fondo) }
+.temas .campo:first-child select { font-family: var(--titulo) }
+.temas .par { justify-content: center }
+@media (max-width: 680px) {
+  .temas .muestras { grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)) }
+  .temas .campo { grid-template-columns: minmax(0,1fr); padding: .4rem }
+}
+
+
+/* Dejar libre el extremo derecho para las acciones de cada campaña. */
+.partidas article::before { background-image: url('../partida.svg') }
+.partidas article > button:first-child:focus-visible { outline: none }
+.partidas article > .ib { color: var(--tinta) }
+.portada .par .btn:focus-visible { box-shadow: none }
+.portada:has(:focus-visible) .par .btn:hover:not(:focus-visible)::before,
+.portada:has(:focus-visible) article:hover:not(:focus-within)::before { opacity: 0 }
+@media (forced-colors: active) {
+  .portada :is(.par .btn,article button):focus-visible { outline: 2px solid Highlight; outline-offset: -3px }
+}
