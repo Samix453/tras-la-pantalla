@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"dm","runtimeExecutable":"python","runtimeArgs":["server.py","--sin-navegador"],"port":5320}]}
