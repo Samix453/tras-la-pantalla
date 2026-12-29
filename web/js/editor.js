@@ -16,14 +16,23 @@ export function richEditor(html, onchange, { small = false, ph = '', tools = [] 
   const put = debounce(() => onchange(blankish() ? '' : clean(ed.innerHTML)), 200);
   const blankish = () => !ed.textContent.trim() && !$('img,table,hr,input', ed);
   const mark = () => ed.classList.toggle('blanco', blankish() && !$('ul,ol,blockquote,details', ed));
-  const changed = () => { mark(); put(); };
+  // Historial propio: el del navegador se rompe (y pierde texto) en cuanto algo retoca el documento
+  const past = [], next = []; let shot = { h: ed.innerHTML, c: 0 }, at = 0;
+  const caret = () => { const s = sel(); if (!s) return shot.c; const r = document.createRange(); r.setStart(ed, 0); r.setEnd(s.focusNode, s.focusOffset); return r.toString().length; };
+  const place = c => { const w = document.createTreeWalker(ed, 4), r = document.createRange(); let n; r.selectNodeContents(ed); r.collapse(false); while ((n = w.nextNode())) { if (c <= n.length) { r.setStart(n, c); r.collapse(true); break; } c -= n.length; } range = r; back(); };
+  const changed = () => {
+    mark(); put(); const h = ed.innerHTML; if (h === shot.h) return;
+    if (Date.now() - at > 1500) { past.push(shot); if (past.length > 200) past.shift(); at = Date.now(); }
+    shot = { h, c: caret() }; next.length = 0;
+  };
+  const time = (from, to) => { if (!from.length) return; to.push(shot); shot = from.pop(); ed.innerHTML = shot.h; at = 0; place(shot.c); mark(); put(); sync(); };
   const wrap = h('div.editor', { class: small ? 'corto' : '' });
   let range = null, pop = null;
 
   const sel = () => { const s = getSelection(); return s.rangeCount && ed.contains(s.anchorNode) ? s : null; };
   const keep = () => { const s = sel(); if (s) range = s.getRangeAt(0).cloneRange(); };
   const back = () => { ed.focus({ preventScroll: true }); if (range) { const s = getSelection(); s.removeAllRanges(); s.addRange(range); } };
-  const cmd = (c, v) => { back(); run('styleWithCSS', true); run(c, v); lift(); changed(); keep(); sync(); };
+  const cmd = (c, v) => { back(); run('styleWithCSS', true); at = 0; run(c, v); lift(); changed(); at = 0; keep(); sync(); };
   // Chrome mete listas y citas dentro del párrafo; al volver a abrir quedarían huecos
   const lift = () => {
     const bad = $$('p > ul, p > ol, p > blockquote, p > table, p > details, p > hr', ed); if (!bad.length) return;
@@ -48,7 +57,7 @@ export function richEditor(html, onchange, { small = false, ph = '', tools = [] 
   const block = select(BLOCKS, 'p', v => format(v), { 'aria-label': 'Estilo de párrafo' });
   const font = select(FONTS, '', v => { v && cmd('fontName', v); font.value = ''; }, { 'aria-label': 'Letra' });
   const size = select([['', 'Tamaño'], ['0.85em', 'Pequeño'], ['1em', 'Normal'], ['1.25em', 'Grande'], ['1.6em', 'Mayor'], ['2.2em', 'Enorme']], '', v => {
-    if (!v) return; back(); run('styleWithCSS', false); run('fontSize', '7');
+    if (!v) return; back(); at = 0; run('styleWithCSS', false); run('fontSize', '7');
     $$('font[size="7"]', ed).forEach(f => { const s = h('span', { style: { fontSize: v } }); s.append(...f.childNodes); f.replaceWith(s); });
     size.value = ''; changed();
   }, { 'aria-label': 'Tamaño' });
@@ -71,7 +80,7 @@ export function richEditor(html, onchange, { small = false, ph = '', tools = [] 
   };
   const tableMenu = e => {
     const td = up('td,th'), tr = td?.parentElement, tb = td?.closest('table'); if (!td) return;
-    const i = td.cellIndex, cell = () => { const c = h('td'); c.innerHTML = '<br>'; return c; }, fin = f => () => { f(); changed(); };
+    const i = td.cellIndex, cell = () => { const c = h('td'); c.innerHTML = '<br>'; return c; }, fin = f => () => { at = 0; f(); changed(); };
     menu(e.currentTarget, [{ label: 'Fila debajo', icon: 'mas', run: fin(() => tr.after(h('tr', [...tr.cells].map(cell)))) }, { label: 'Columna a la derecha', icon: 'mas', run: fin(() => [...tb.rows].forEach(r => r.cells[i] ? r.cells[i].after(cell()) : r.append(cell()))) }, null,
       { label: 'Primera fila como cabecera', run: fin(() => [...tb.rows[0].cells].forEach(c => { const n = document.createElement(c.tagName === 'TH' ? 'td' : 'th'); n.innerHTML = c.innerHTML; c.replaceWith(n); })) }, null,
       { label: 'Quitar fila', icon: 'basura', run: fin(() => tb.rows.length > 1 ? tr.remove() : tb.remove()) }, { label: 'Quitar columna', icon: 'basura', run: fin(() => tr.cells.length > 1 ? [...tb.rows].forEach(r => r.cells[i]?.remove()) : tb.remove()) }, { label: 'Quitar tabla', icon: 'basura', bad: true, run: fin(() => tb.remove()) }]);
@@ -82,7 +91,7 @@ export function richEditor(html, onchange, { small = false, ph = '', tools = [] 
   const lists = [B(line('M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01'), 'Lista', () => cmd('insertUnorderedList'), st('insertUnorderedList')), B(line('M10 6h11M10 12h11M10 18h11M4 4v4M3 8h2M3 11h2.500L3 14.500h2.500M3 17h2.500v4H3'), 'Lista numerada', () => cmd('insertOrderedList'), st('insertOrderedList'))];
   const wiki = B('[[', 'Enlazar con algo de la campaña', async () => { keep(); back(); run('insertText', '[['); suggest(); });
   const bar = h('div.barra', { role: 'toolbar', 'aria-label': 'Formato' }, small ? [core.slice(0, 2), lists[0], wiki, B('mas', 'Insertar', e => { keep(); menu(e.currentTarget, inserts()); })]
-    : [h('div', B('deshacer', 'Deshacer', () => cmd('undo')), B('rehacer', 'Rehacer', () => cmd('redo'))), h('div', block, font, size), h('div', core, color('foreColor', 'Color', letter('A', { borderBottom: '3px solid var(--mal)' })), color('hiliteColor', 'Resaltar', 'pincel')),
+    : [h('div', B('deshacer', 'Deshacer', () => time(past, next)), B('rehacer', 'Rehacer', () => time(next, past))), h('div', block, font, size), h('div', core, color('foreColor', 'Color', letter('A', { borderBottom: '3px solid var(--mal)' })), color('hiliteColor', 'Resaltar', 'pincel')),
       h('div', lists, B(line('M11 6h10M11 12h10M11 18h10M3 9l4 3-4 3z'), 'Más sangría', () => cmd('indent')), B(line('M11 6h10M11 12h10M11 18h10M7 9l-4 3 4 3z'), 'Menos sangría', () => cmd('outdent'))),
       h('div', align('justifyLeft', 'A la izquierda', 'M3 6h18M3 12h11M3 18h15'), align('justifyCenter', 'Centrar', 'M3 6h18M7 12h10M5 18h14'), align('justifyRight', 'A la derecha', 'M3 6h18M10 12h11M6 18h15'), align('justifyFull', 'Justificar', 'M3 6h18M3 12h18M3 18h18')),
       h('div', wiki, B('enlace', 'Enlace web', link), B('mas', 'Insertar', e => { keep(); menu(e.currentTarget, inserts()); }), tableBtn, B('borrar', 'Quitar formato', () => { cmd('removeFormat'); format('p'); })),
@@ -127,7 +136,9 @@ export function richEditor(html, onchange, { small = false, ph = '', tools = [] 
     const r = document.createRange(); r.setStart(n, 0); r.setEnd(n, s.anchorOffset); s.removeAllRanges(); s.addRange(r); run('delete'); keep();
     const k = m[1]; k[0] === '#' ? format('h' + k.length) : k === '1.' ? cmd('insertOrderedList') : k === '>' ? inserts()[0].run() : k === '[]' ? task() : cmd('insertUnorderedList');
   }
+  ed.addEventListener('beforeinput', e => { if (/^history/.test(e.inputType)) { e.preventDefault(); e.inputType === 'historyUndo' ? time(past, next) : time(next, past); } });
   ed.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[zy]$/i.test(e.key)) { e.preventDefault(); e.stopPropagation(); return e.key.toLowerCase() === 'y' || e.shiftKey ? time(next, past) : time(past, next); }
     if (pop) {
       const bs = $$('button', pop), i = bs.findIndex(b => b.classList.contains('on'));
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); bs[i].classList.remove('on'); bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].classList.add('on'); return; }
@@ -177,7 +188,12 @@ export function richEditor(html, onchange, { small = false, ph = '', tools = [] 
     };
     const clampI = () => (i = hits.length ? ((i < 0 ? 0 : i) + hits.length) % hits.length : -1);
     const step = d => { i += d; scan(); hits[i]?.startContainer.parentElement.scrollIntoView({ block: 'center' }); };
-    const rep = all => { scan(); const l = all ? [...hits].reverse() : hits[clampI()] ? [hits[i]] : []; for (const r of l) { r.deleteContents(); if (b.value) r.insertNode(document.createTextNode(b.value)); } ed.normalize(); changed(); scan(); };
+    const rep = all => { // los vínculos llevan el nombre de su ficha
+      scan(); const ok = r => !r.startContainer.parentElement.closest('a.wl'), l = all ? hits.filter(ok).reverse() : [hits.slice(Math.max(0, clampI())).find(ok) || hits.find(ok)].filter(Boolean);
+      const s = getSelection(); ed.focus({ preventScroll: true }); at = 0;
+      for (const r of l) { s.removeAllRanges(); s.addRange(r); b.value ? run('insertText', b.value) : run('delete'); }
+      if (l.length) changed(); at = 0; scan();
+    };
     const a = h('input', { type: 'search', 'aria-label': 'Buscar', placeholder: 'Buscar', oninput: () => { i = -1; scan(); }, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); } if (e.key === 'Escape') find(); } });
     const b = h('input', { type: 'text', 'aria-label': 'Reemplazar por', placeholder: 'Reemplazar por' }), n = h('span', { role: 'status' });
     fbox = h('div.buscar', a, n, ib('izq', 'Anterior', () => step(-1)), ib('der', 'Siguiente', () => step(1)), b, btn('Reemplazar', () => rep(false)), btn('Todos', () => rep(true)), ib('x', 'Cerrar', find));
