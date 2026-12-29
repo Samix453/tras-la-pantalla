@@ -24,19 +24,20 @@ export function view(root) {
     const by = new Map(N.map(n => [n.r, n]));
     E = es.map(e => ({ s: by.get(e.a), t: by.get(e.b), label: e.label, id: e.id })).filter(e => e.s && e.t);
     E.forEach(e => { e.s.d++; e.t.d++; e.s.to.add(e.t); e.t.to.add(e.s); });
-    heat = 1; wake();
+    heat = fitted ? .5 : 1; if (!fitted && N.length < 300) { for (let i = 0; i < 220; i++) step(); fitted = true; fit(); } wake();
   };
   const step = () => {
     for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
       const a = N[i], b = N[j]; let dx = a.x - b.x || .1, dy = a.y - b.y || .1; const d2 = Math.max(60, dx * dx + dy * dy);
-      if (d2 > 250000) continue; const f = 5200 / d2 / Math.sqrt(d2) * heat; a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+      if (d2 > 250000) continue; const f = 21000 / d2 / Math.sqrt(d2) * heat; a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
     }
-    for (const e of E) { const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y, d = Math.hypot(dx, dy) || 1, f = (d - 130) / d * .045 * heat; e.s.vx += dx * f; e.s.vy += dy * f; e.t.vx -= dx * f; e.t.vy -= dy * f; }
+    for (const e of E) { const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y, d = Math.hypot(dx, dy) || 1, f = (d - 165) / d * .045 * heat; e.s.vx += dx * f; e.s.vy += dy * f; e.t.vx -= dx * f; e.t.vy -= dy * f; }
     for (const n of N) { n.vx -= n.x * .004 * heat; n.vy -= n.y * .004 * heat; if (n !== drag?.n || linking) { n.x += clamp(n.vx, -30, 30); n.y += clamp(n.vy, -30, 30); } n.vx *= .82; n.vy *= .82; }
     heat *= .985;
   };
   const rad = n => 7 + Math.sqrt(n.d) * 3.2;
   const draw = () => {
+    if (!alive || !css) return;
     const dpr = devicePixelRatio; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     g.translate(W / 2 + cam.x, H / 2 + cam.y); g.scale(cam.z, cam.z);
     const s = norm(q.value.trim()), f = hover || (drag?.n), near = n => (!f || n === f || f.to.has(n)) && (!s || norm(n.name).includes(s));
@@ -49,10 +50,10 @@ export function view(root) {
     g.globalAlpha = 1;
   };
   const probe = h('i', { hidden: true }); box.append(probe);
-  const loop = () => { raf = 0; if (!alive) return; if (heat > .02) { step(); if (!fitted && heat < .55) { fitted = true; fit(true); } } draw(); if (heat > .02) raf = requestAnimationFrame(loop); };
+  const loop = () => { raf = 0; if (!alive) return; if (heat > .02) { step(); if (!fitted && heat < .3) { fitted = true; fit(); } } draw(); if (heat > .02) raf = requestAnimationFrame(loop); };
   const wake = () => { if (!raf) raf = requestAnimationFrame(loop); };
-  const fit = quiet => { if (!N.length || !W) return; const xs = N.map(n => n.x), ys = N.map(n => n.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); cam.z = clamp(Math.min(W / (x1 - x0 + 220), H / (y1 - y0 + 200)), .15, 1.6); cam.x = -(x0 + x1) / 2 * cam.z; cam.y = -(y0 + y1) / 2 * cam.z; wake(); };
-  const ro = new ResizeObserver(() => { W = box.clientWidth; H = box.clientHeight; cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio; css = getComputedStyle(box); draw(); }); ro.observe(box);
+  const fit = () => { if (!N.length || !W) return void (fitted = false); const xs = N.map(n => n.x), ys = N.map(n => n.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); cam.z = clamp(Math.min(W / (x1 - x0 + 220), H / (y1 - y0 + 200)), .15, 1.6); cam.x = -(x0 + x1) / 2 * cam.z; cam.y = -(y0 + y1) / 2 * cam.z; wake(); };
+  const ro = new ResizeObserver(() => { W = box.clientWidth; H = box.clientHeight; cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio; css = getComputedStyle(box); fit(); draw(); }); ro.observe(box);
   const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - W / 2 - cam.x) / cam.z, y: (e.clientY - r.top - H / 2 - cam.y) / cam.z }; };
   const hit = p => [...N].reverse().find(n => Math.hypot(n.x - p.x, n.y - p.y) < rad(n) + 5 / cam.z);
   cv.onpointerdown = e => { if (e.button === 2) return; cv.setPointerCapture(e.pointerId); const p = at(e); drag = { n: hit(p), x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; };

@@ -38,9 +38,9 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
   for (const d of m.draws || []) shape(g, d, z);
   if (m.grid !== false && z > 9) { g.strokeStyle = m.img ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.09)'; g.lineWidth = 1 / z; g.beginPath(); for (let x = x0; x <= x1; x++) { g.moveTo(x, y0); g.lineTo(x, y1); } for (let y = y0; y <= y1; y++) { g.moveTo(x0, y); g.lineTo(x1, y); } g.stroke(); }
   const fogged = t => m.fog && at(m.seen, m, Math.floor(t.x + t.s / 2), Math.floor(t.y + t.s / 2)) !== '1';
-  for (const t of tokens) if (!player || (!t.hidden && (!t.foe || !fogged(t)))) token(g, t, z, css, player, ready);
+  if (player) for (const t of tokens) if (!t.hidden && (!t.foe || !fogged(t))) token(g, t, z, css, player, ready);
   if (m.fog) { g.fillStyle = player ? '#0b0a0a' : 'rgba(8,8,10,.62)'; for (let y = y0; y < y1; y++) { let s = -1; for (let x = x0; x <= x1; x++) { const dark = x < x1 && m.seen?.[y * m.w + x] !== '1'; if (dark && s < 0) s = x; if (!dark && s >= 0) { g.fillRect(s - .01, y - .01, x - s + .02, 1.02); s = -1; } } } }
-  if (player) for (const t of tokens) if (!t.hidden && !t.foe && fogged(t)) token(g, t, z, css, player, ready);
+  for (const t of tokens) if (!player || (!t.hidden && !t.foe && fogged(t))) token(g, t, z, css, player, ready);
   if (ghost) shape(g, ghost, z);
   g.restore();
   extra?.(g, z);
@@ -69,6 +69,6 @@ function token(g, t, z, css, player, ready) {
   g.restore(); g.lineWidth = Math.max(.06, 2.5 / z); g.strokeStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
   if (dead) { g.strokeStyle = css.getPropertyValue('--mal'); g.lineWidth = .1; g.beginPath(); g.moveTo(x - r * .6, y - r * .6); g.lineTo(x + r * .6, y + r * .6); g.moveTo(x + r * .6, y - r * .6); g.lineTo(x - r * .6, y + r * .6); g.stroke(); }
   else if (t.max && t.hp < t.max && !(player && t.foe)) { const w = t.s * .8, v = t.hp / t.max; g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(x - w / 2, t.y + t.s - .13, w, .13); g.fillStyle = css.getPropertyValue(v <= .25 ? '--mal' : '--viva'); g.fillRect(x - w / 2, t.y + t.s - .13, w * v, .13); }
-  if (z > 26) { const f = Math.min(.3, 15 / z); g.font = `600 ${f}px ${css.fontFamily}`; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineWidth = f / 4; g.strokeStyle = 'rgba(0,0,0,.85)'; g.fillStyle = '#fff'; const n = [t.name, ...(t.conds || [])]; n.forEach((s, i) => { g.strokeText(s, x, t.y + t.s + .05 + i * f * 1.15); g.fillText(s, x, t.y + t.s + .05 + i * f * 1.15); }); }
+  if (z > 26) { const f = Math.min(.42, 15 / z); g.font = `600 ${f}px ${css.fontFamily}`; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineWidth = f / 4; g.strokeStyle = 'rgba(0,0,0,.85)'; g.fillStyle = '#fff'; const n = [t.name, ...(t.conds || [])]; n.forEach((s, i) => { g.strokeText(s, x, t.y + t.s + .05 + i * f * 1.15); g.fillText(s, x, t.y + t.s + .05 + i * f * 1.15); }); }
   g.restore();
 }

@@ -35,7 +35,7 @@ export function arsenal(root, id) {
         ib('copiar', 'Copiar y editar', () => { const { id: _, ...x } = structuredClone(cur); editItem({ ...x, name: x.name + ' (copia)' }); }),
         get('items', cur.id) && ib('basura', 'Borrar', () => { del('items', cur.id); location.hash = '#/arsenal'; })),
       h('article.perfil', h('header', cur.img && h('img.retrato', { src: cur.img, alt: '' }), h('h1', cur.name)),
-        h('p.linea', cur.detail || catOf(cur)),
+        cur.detail && h('p.linea', cur.detail),
         h('dl.cifras', ROWS.filter(([k]) => cur[k] && !(k === 'rarity' && cur.detail)).map(([k, t]) => h('div', h('dt', t), h('dd.txt', k === 'dmg' ? dicey(cur[k], cur.name) : cur[k])))),
         (cur.text || '').split('\n').filter(Boolean).map(p => h('p', dicey(p, cur.name))))],
     });

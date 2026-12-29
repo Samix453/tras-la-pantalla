@@ -10,7 +10,7 @@ const views = {}; let tool = 'mover', brush = 1, terr = 's', tpl = 'circulo', co
 export function resolve(m) {
   const cache = {}, find = t => { if (t.pc) return (cache.pc ||= entries(null)).find(x => x.id === t.pc); if (t.cs) { const e = get('enc', t.enc); return e && (cache[t.enc] ||= entries(e)).find(x => x.id === t.cs); } };
   const f = fight();
-  return (m.tokens || []).map(t => { const x = find(t); if ((t.pc || t.cs) && !x) return null; return { ...t, t, x, s: t.s || 1, name: x?.name ?? t.name ?? '', img: x?.img || t.img, hp: x?.vit.hp, max: x?.max, conds: x ? [...x.vit.conds] : [], foe: !!t.cs || (!x && t.foe), hidden: x?.m ? x.m.hidden : t.hidden, on: !!(f?.round && x && f.turn === x.id) }; }).filter(Boolean);
+  return (m.tokens || []).map(t => { const x = find(t); if ((t.pc || t.cs) && !x) return null; return { ...t, t, who: x, s: t.s || 1, name: x?.name ?? t.name ?? '', img: x?.img || t.img, hp: x?.vit.hp, max: x?.max, conds: x ? [...x.vit.conds] : [], foe: !!t.cs || (!x && t.foe), hidden: x?.m ? x.m.hidden : t.hidden, on: !!(f?.round && x && f.turn === x.id) }; }).filter(Boolean);
 }
 const put = (s, m, x, y, v) => { const i = y * m.w + x; return s.slice(0, i) + v + s.slice(i + 1); };
 const blank = (m, c) => c.repeat(m.w * m.h);
@@ -26,7 +26,7 @@ export function view(root, id) {
   if (state().map !== m.id) save('state', { ...state(), map: m.id }, { quiet: true });
 
   const cv = h('canvas', { tabindex: '0', 'aria-label': `Mapa: ${m.name}`, role: 'application' }), g = cv.getContext('2d');
-  const opt = h('div.flota.opciones'), side = h('div.flota.lado-mapa'), info = h('div.flota.ficha');
+  const opt = h('div.flota.opciones'), info = h('div.flota.ficha');
   const TOOLS = [['mover', 'mano', 'Mover', 'V'], ['medir', 'regla', 'Medir', 'M'], ['pintar', 'pincel', 'Terreno', 'T'], ['niebla', 'niebla', 'Niebla', 'F'], ['dibujar', 'lapiz', 'Dibujar', 'L'], ['area', 'plantilla', 'Área', 'A'], ['borrar', 'borrar', 'Borrar dibujos', 'B']];
   const tools = h('div.flota.utiles', { role: 'toolbar', 'aria-label': 'Herramientas', 'aria-orientation': 'vertical' });
   const box = h('div.mapa', cv, h('div.flota.arriba', select(maps.map(x => [x.id, x.name]), m.id, v => { location.hash = '#/mapa/' + v; }, { 'aria-label': 'Mapa' }), ib('mas', 'Crear mapa', create), btn('Ficha', e => tokenMenu(e.currentTarget), {}, 'personajes'),
@@ -124,12 +124,12 @@ export function view(root, id) {
       { label: 'Ficha suelta', icon: 'mas', run: async () => { const v = await ask('Ficha', [{ k: 'name', label: 'Nombre', required: true }, { k: 's', label: 'Casillas', type: 'number', min: 1, max: 6, value: 1 }], 'Poner'); if (v) { snap(); place({ name: v.name, color }, clamp(v.s || 1, 1, 6)); } } }].filter((x, i, l) => x !== false && !(x === null && !l.slice(0, i).some(Boolean))));
   }
   function ctx(where, t) {
-    const x = t.x_ = resolve(m).find(k => k.id === t.id)?.x;
+    const x = resolve(m).find(k => k.id === t.id)?.who;
     menu(where, [x && { label: 'Estado', icon: 'mas', run: () => condMenu(where, x, () => { saveEntry(get('enc', t.t.enc), x); drawInfo(); wake(); }) }, !t.pc && { label: t.hidden ? 'Mostrar' : 'Ocultar', icon: t.hidden ? 'ojo' : 'ojono', run: () => { if (x) { x.m.hidden = !x.m.hidden; saveEntry(get('enc', t.t.enc), x); } else { t.t.hidden = !t.hidden; store(true); } drawInfo(); wake(); } },
       ...[1, 2, 3, 4].filter(s => s !== t.s).map(s => ({ label: `${s} × ${s}`, icon: 'ampliar', run: () => { snap(); t.t.s = s; t.t.x = clamp(t.t.x, 0, m.w - s); t.t.y = clamp(t.t.y, 0, m.h - s); store(true); wake(); } })), !x && { label: 'Imagen', icon: 'imagen', run: async () => { try { const f = await pickFile('image/*'); if (f) { t.t.img = await upload(f, 600); store(); wake(); } } catch (e) { oops(e); } } }, { label: 'Quitar del mapa', icon: 'basura', bad: true, run: () => remove(t) }].filter(Boolean));
   }
   function drawInfo() {
-    const t = sel && resolve(m).find(x => x.id === sel); info.hidden = !t; if (!t) return info.replaceChildren(); const x = t.x, e = t.t.enc && get('enc', t.t.enc);
+    const t = sel && resolve(m).find(x => x.id === sel); info.hidden = !t; if (!t) return info.replaceChildren(); const x = t.who, e = t.t.enc && get('enc', t.t.enc);
     info.replaceChildren(...[h('b', t.name), x && hpEdit(() => x.vit, x.max, d => { applyHp(e, x, d); drawInfo(); wake(); }, v => { x.vit.temp = v; saveEntry(e, x); drawInfo(); }),
       x && ib('reglas', 'Ver ficha', () => dialog(x.name, () => (x.pc ? sheet(x.pc) : creature(x.m.ref) ? statblock(creature(x.m.ref)) : null), { wide: true })), ib('puntos', 'Más', ev => { const r = ev.currentTarget.getBoundingClientRect(); ctx({ x: r.left, y: r.top - 8 }, t); })].filter(Boolean));
   }

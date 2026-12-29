@@ -43,7 +43,7 @@ db = None
 
 def put(c, coll, id_, obj):
     with lock:
-        db.execute("INSERT OR REPLACE INTO ent VALUES (?,?,?,?,?)", (c, coll, id_, json.dumps(obj, ensure_ascii=False), time.time()))
+        db.execute("INSERT INTO ent VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET j=excluded.j, t=excluded.t", (c, coll, id_, json.dumps(obj, ensure_ascii=False), time.time()))
         db.commit()
 
 

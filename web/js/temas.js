@@ -26,6 +26,8 @@ export function apply(u = ui()) {
   document.documentElement.style.colorScheme = t[8] ? 'light' : 'dark';
   $('meta[name=theme-color]')?.setAttribute('content', t[0]);
 }
+// texto exigido por la licencia del SRD: no cambiar
+const LEGAL = ['Esta obra incluye materiales extraídos del Documento de referencia del sistema 5.1 (“SRD 5.1”) de Wizards of the Coast LLC, que está disponible en https://dnd.wizards.com/es/resources/systems-reference-document. El SRD 5.1 tiene la licencia Creative Commons Atribución/Reconocimiento 4.0 Licencia Pública Internacional, que está disponible en https://creativecommons.org/licenses/by/4.0/legalcode.es.', 'Letras de Google Fonts con licencia SIL Open Font License 1.1.'];
 export function themeDialog() {
   const set = p => { const u = { ...ui(), ...p }; for (const k in p) if (p[k] == null) delete u[k]; save('settings', u); apply(u); draw(); };
   const box = h('div.temas');
@@ -33,7 +35,8 @@ export function themeDialog() {
     const u = ui(), t = TEMAS[u.theme] || TEMAS.Cardenillo, foc = document.activeElement?.name;
     box.replaceChildren(h('div.muestras', Object.entries(TEMAS).map(([n, c]) => h('button', { type: 'button', name: n, 'aria-pressed': String(n === u.theme), style: { background: c[0], color: c[4], borderColor: c[3] }, onclick: () => set({ theme: n, viva: null, mal: null }) }, h('i', { style: { background: c[6] } }), h('i', { style: { background: c[7] } }), n))),
       h('div.rejilla', field('Títulos', select(TITULOS, u.title, v => set({ title: v }), { name: 'tit' })), field('Texto', select(TEXTOS, u.body, v => set({ body: v }), { name: 'txt' })), field('Tamaño', h('input', { type: 'range', name: 'tam', min: 15, max: 28, value: u.size, oninput: e => { apply({ ...ui(), size: +e.target.value }); }, onchange: e => set({ size: +e.target.value }) })),
-        field('Segundo color', h('input', { type: 'color', name: 'viva', value: u.viva || t[6], onchange: e => set({ viva: e.target.value }) })), field('Tercer color', h('input', { type: 'color', name: 'mal', value: u.mal || t[7], onchange: e => set({ mal: e.target.value }) }))));
+        field('Segundo color', h('input', { type: 'color', name: 'viva', value: u.viva || t[6], onchange: e => set({ viva: e.target.value }) })), field('Tercer color', h('input', { type: 'color', name: 'mal', value: u.mal || t[7], onchange: e => set({ mal: e.target.value }) }))),
+      h('details', h('summary', 'Licencias'), LEGAL.map(t => h('p', h('small', t)))));
     foc && box.querySelector(`[name="${foc}"]`)?.focus();
   };
   draw();
