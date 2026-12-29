@@ -1,0 +1,196 @@
+/* mesa */
+.mesa {
+  display: grid;
+  grid-template-columns: minmax(33.5rem, 1.5fr) minmax(13.5rem, 1fr);
+}
+.orden {
+  overflow-y: auto;
+  border-right: 1px solid var(--raya);
+  container-type: inline-size;
+}
+.orden > .pestanas {
+  position: sticky;
+  top: 0;
+  background: var(--fondo);
+  z-index: 3;
+  padding: 0.4rem 0.8rem 0;
+}
+.mando {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.7rem 0.9rem;
+  flex-wrap: wrap;
+}
+.ronda {
+  font-family: var(--titulo);
+  font-size: 1.4rem;
+  margin-right: auto;
+}
+.dific {
+  padding: 0.1em 0.6em;
+  border: 1px solid var(--raya);
+  border-radius: 3px;
+}
+.d3 {
+  color: var(--mal);
+}
+.d4 {
+  background: var(--mal);
+  color: var(--sobre-mal);
+  border-color: var(--mal);
+  font-weight: 700;
+}
+.filas-mesa {
+  list-style: none;
+  padding: 0 0 3rem;
+}
+.filas-mesa > li {
+  display: grid;
+  grid-template-columns: auto minmax(10.5rem, 1fr) auto auto auto;
+  grid-template-areas: 'ini quien mini pg mas' 'ini est est est est' 'vida vida vida vida vida';
+  align-items: center;
+  gap: 0.1rem 0.6rem;
+  padding: 0.45rem 0.7rem 0 0.9rem;
+  border-left: 4px solid transparent;
+  cursor: pointer;
+}
+.filas-mesa > li:hover {
+  background: var(--panel);
+}
+.filas-mesa > .elegida {
+  background: var(--panel2);
+}
+.filas-mesa > .turno {
+  border-left-color: var(--viva);
+  background: color-mix(in srgb, var(--viva) 13%, var(--fondo));
+}
+.filas-mesa > .turno.enemigo {
+  border-left-color: var(--mal);
+  background: color-mix(in srgb, var(--mal) 14%, var(--fondo));
+}
+.filas-mesa > li > .vida {
+  grid-area: vida;
+  margin: 0.4rem -0.7rem 0 -0.9rem;
+  border-radius: 0;
+}
+.enemigo .quien .ico:first-child {
+  color: var(--mal);
+}
+.muerto {
+  opacity: 0.5;
+}
+.muerto b {
+  text-decoration: line-through;
+}
+.oculto .quien {
+  opacity: 0.65;
+}
+.ini {
+  grid-area: ini;
+  width: 2.4rem !important;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.15rem;
+  padding: 0.15em !important;
+}
+.quien {
+  grid-area: quien;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.quien b {
+  font-size: 1.14rem;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.quien img {
+  width: 2.3rem;
+  height: 2.3rem;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 2px;
+  flex: none;
+}
+.quien > .ico:first-child {
+  font-size: 1.35rem;
+  margin: 0 0.35rem;
+}
+.mini {
+  grid-area: mini;
+  display: grid;
+  grid-template-columns: 1.9rem 1.9rem; /* fijas: CA y PP caen en la misma vertical en todas las filas */
+  gap: 0.4rem;
+  text-align: center;
+}
+.mini dd {
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+.estados {
+  grid-area: est;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+.estados:not(:has(.chapa)) {
+  grid-area: quien;
+  justify-self: end;
+}
+li:has(> .estados):not(:has(.chapa)) .quien {
+  padding-right: 1.9em;
+}
+.estados .ib {
+  width: 1.6em;
+  height: 1.6em;
+}
+.chapa {
+  border: 1px solid var(--mal);
+  color: var(--mal);
+  border-radius: 3px;
+  padding: 0 0.5em;
+  font-weight: 500;
+}
+.chapa:hover {
+  background: var(--mal);
+  color: var(--sobre-mal);
+}
+.filas-mesa > li > .ib,
+.hueco {
+  grid-area: mas;
+}
+.hueco {
+  width: 2.05em;
+}
+.filas-mesa > li > .pg-ctl,
+.muerte {
+  grid-area: pg;
+}
+.muerte {
+  display: flex;
+  gap: 0.3rem;
+}
+.muerte .cura {
+  color: var(--viva);
+}
+.muerte .dano {
+  color: var(--mal);
+}
+.filas-mesa .pg-num {
+  min-width: 6rem;
+}
+@container (max-width: 30rem) {
+  .filas-mesa > li {
+    grid-template-areas: 'ini quien mini mas' 'ini est est est' 'ini pg pg pg' 'vida vida vida vida';
+    grid-template-columns: auto 1fr auto auto;
+  }
+  .filas-mesa .pg-num {
+    text-align: left;
+    min-width: 4.6rem;
+  }
+}

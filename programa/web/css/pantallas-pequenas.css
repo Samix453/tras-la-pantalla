@@ -1,0 +1,187 @@
+@media (max-width: 1250px) {
+  #menu {
+    width: auto;
+  }
+  #menu > a {
+    justify-content: center;
+    padding: 0.5rem 0.9rem;
+  }
+  #menu > a > span,
+  #menu > .campana {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  #menu > a .ico {
+    font-size: 1.25rem;
+  }
+  #menu > .campana {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+    padding: 0.2rem 0 0.6rem;
+  }
+  #menu > .campana {
+    font-size: 0;
+  }
+  #menu > .campana::first-letter {
+    font-size: 1.8rem;
+  }
+  .pie {
+    flex-direction: column;
+    align-items: center;
+    padding: 0.7rem 0 0;
+  }
+}
+@media (max-width: 1100px) {
+  .con-dados .bandeja {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 30;
+    box-shadow: -8px 0 30px #0009;
+  }
+  .mesa {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    overflow-y: auto;
+  }
+  .mesa > .orden {
+    border: 0;
+    overflow: visible;
+  }
+  .mesa > .detalle {
+    overflow: visible;
+    border-top: 1px solid var(--raya);
+  }
+}
+@media (max-width: 760px) {
+  body {
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  #menu {
+    grid-row: 2;
+    width: 100vw;
+    min-width: 0;
+    flex-direction: row;
+    border: 0;
+    border-top: 1px solid var(--raya);
+    padding: 0;
+    overflow-x: auto;
+  }
+  #menu > a {
+    border-left: 0;
+    border-top: 3px solid transparent;
+    padding: 0.6rem 0.75rem;
+  }
+  #menu > .campana {
+    padding: 0.35rem 0.8rem;
+  }
+  #menu > .corte {
+    margin: 0;
+  }
+  .pie {
+    flex-direction: row;
+    padding: 0 0.5rem;
+    margin: 0;
+  }
+  .bandeja {
+    grid-area: 1 / 1;
+  }
+  .partida {
+    grid-template-columns: 1fr;
+  }
+  .partida.abierta > .lado,
+  .partida:not(.abierta) > .detalle {
+    display: none;
+  }
+  .partida:not(.abierta) > .detalle:has(.inicio) {
+    display: block;
+  }
+  .partida:has(.inicio) .lado {
+    display: none;
+  }
+  .volver {
+    display: inline-flex;
+    margin-bottom: 0.7rem;
+  }
+  .lado {
+    border: 0;
+  }
+  .lienzo,
+  .detalle {
+    padding: 0.9rem 0.9rem 3rem;
+  }
+  .fila-rasgo {
+    grid-template-columns: 1fr auto;
+  }
+  .fila-rasgo textarea {
+    grid-column: 1;
+  }
+  .flota.arriba {
+    flex-wrap: wrap;
+    right: 0.7rem;
+  }
+  .utiles,
+  .opciones {
+    top: 8rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  body,
+  #vista,
+  #vista > *,
+  .detalle {
+    display: block;
+    height: auto;
+    overflow: visible;
+    background: #fff;
+    color: #000;
+  }
+  #menu,
+  .lado,
+  .bandeja,
+  .barra,
+  #avisos,
+  .carpeta,
+  .volver,
+  .acciones {
+    display: none !important;
+  }
+  .partida {
+    display: block;
+  }
+  .texto {
+    max-width: none;
+    padding: 0;
+  }
+  .salto {
+    break-after: page;
+    border: 0;
+  }
+  .leer {
+    background: none;
+  }
+  input.nombre {
+    color: #000;
+  }
+  :root {
+    --viva: #000;
+    --mal: #000;
+    --panel: #fff;
+  }
+}

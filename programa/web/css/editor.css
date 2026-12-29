@@ -1,0 +1,248 @@
+/* editor */
+.editor {
+  font-size: 1.05rem;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  min-height: 12rem;
+}
+.barra {
+  font-size: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.6rem;
+  padding: 0.25rem 0;
+  border-block: 1px solid var(--raya);
+  position: sticky;
+  top: -1.1rem;
+  background: var(--fondo);
+  z-index: 4;
+  align-items: center;
+}
+.barra > div {
+  display: flex;
+  align-items: center;
+  gap: 0.05rem;
+}
+.barra select {
+  width: auto;
+  max-width: 8.5rem;
+  padding: 0.2em 0.3em;
+  border-color: transparent;
+  background: none;
+}
+.barra .ib {
+  width: 1.9em;
+  height: 1.9em;
+}
+.barra b {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.corto .barra {
+  border: 0;
+  top: -1.1rem;
+}
+.texto {
+  outline: none;
+  padding: 0.9rem 0 6rem;
+  min-height: 14rem;
+  overflow-wrap: break-word;
+  line-height: 1.55;
+  max-width: 46rem;
+}
+.doc .texto {
+  width: 100%;
+  justify-self: center;
+}
+.texto.blanco::before {
+  content: attr(data-ph);
+  color: var(--tinta2);
+  position: absolute;
+  pointer-events: none;
+}
+.texto > * + * {
+  margin-top: 0.65em;
+}
+.texto h1 {
+  font-size: 2.1em;
+}
+.texto h2 {
+  font-size: 1.6em;
+  margin-top: 1em;
+}
+.texto h3 {
+  font-size: 1.32em;
+}
+.texto h4 {
+  font-size: 1.12em;
+}
+.texto table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.texto td,
+.texto th {
+  border: 1px solid var(--raya);
+  padding: 0.3em 0.55em;
+  vertical-align: top;
+  text-align: left;
+}
+.texto th {
+  background: var(--panel2);
+}
+.texto hr {
+  border: 0;
+  border-top: 1px solid var(--raya);
+  margin: 1.2em 0;
+}
+.texto hr.salto {
+  border-top-style: dashed;
+}
+.texto pre {
+  background: var(--panel);
+  padding: 0.7em;
+  white-space: pre-wrap;
+}
+.texto mark {
+  background: color-mix(in srgb, var(--viva) 45%, transparent);
+  color: inherit;
+}
+.texto img {
+  border-radius: 2px;
+  margin: 0.2em 0.8em 0.4em 0;
+}
+.leer {
+  margin-inline: 0;
+  margin-bottom: 0;
+  padding: 0.8em 1.1em;
+  background: var(--panel);
+  border-block: 2px solid var(--viva);
+  font-family: 'Alegreya', serif;
+  font-size: 1.08em;
+}
+.texto blockquote:not(.leer) {
+  margin-inline: 0;
+  margin-bottom: 0;
+  padding-left: 1em;
+  border-left: 2px solid var(--raya);
+}
+.secreto {
+  border: 1px dashed var(--mal);
+  padding: 0.5em 0.9em;
+  border-radius: 3px;
+}
+.secreto summary {
+  color: var(--mal);
+}
+.tareas {
+  list-style: none;
+  padding-left: 0;
+}
+.tareas input {
+  vertical-align: -0.15em;
+  margin-right: 0.2em;
+}
+.tareas li:has(input:checked) {
+  color: var(--tinta2);
+  text-decoration: line-through;
+}
+.wl {
+  color: var(--viva);
+  text-decoration: none;
+  font-weight: 500;
+  cursor: pointer;
+}
+.wl:hover {
+  text-decoration: underline;
+}
+.wl.roto {
+  color: var(--tinta2);
+  text-decoration: line-through;
+}
+.texto a:not(.wl) {
+  color: var(--viva);
+}
+.editor.total {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--fondo);
+  overflow-y: auto;
+  padding: 0 1.5rem;
+}
+.editor.total .barra {
+  top: 0;
+}
+.editor.total .texto {
+  justify-self: center;
+  width: 100%;
+  max-width: 50rem;
+}
+.buscar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+  padding: 0.4rem 0;
+  position: sticky;
+  top: 1.3rem;
+  background: var(--fondo);
+  z-index: 4;
+}
+.buscar input {
+  width: 11rem;
+}
+.entrada {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  align-content: start;
+}
+.entrada > header {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.entrada > header > div:has(.nombre) {
+  flex: 1;
+  min-width: 12rem;
+}
+input.nombre {
+  font-size: 1.95rem;
+  border-color: transparent;
+  background: none;
+  padding: 0.05em 0.15em;
+}
+.doc > header .nombre {
+  flex: 1;
+  width: auto;
+}
+.carpeta {
+  width: 11rem !important;
+}
+.datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 0.4rem 1.4rem;
+  max-width: 66rem;
+}
+.datos .campo {
+  grid-template-columns: 5.4rem 1fr;
+  align-items: center;
+}
+.datos .campo > :is(input, select, textarea) {
+  border-color: transparent;
+  background: none;
+  padding-left: 0.3em;
+}
+.datos .campo > :is(input, select, textarea):is(:hover, :focus) {
+  border-color: var(--raya);
+  background: var(--fondo);
+}
+.datos:empty {
+  display: none;
+}
+.acciones select {
+  width: auto;
+}

@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.bat eol=crlf
+*.vbs eol=crlf
+*.woff2 binary
+*.ico binary

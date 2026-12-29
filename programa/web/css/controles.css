@@ -1,0 +1,175 @@
+/* controles */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: inherit;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+input:not([type='checkbox'], [type='color'], [type='range']),
+select,
+textarea {
+  background: var(--fondo);
+  border: 1px solid var(--raya);
+  border-radius: 3px;
+  padding: 0.36em 0.55em;
+  min-width: 0;
+  width: 100%;
+}
+input:not([type='checkbox']):hover,
+select:hover,
+textarea:hover {
+  border-color: var(--tinta2);
+}
+textarea {
+  resize: vertical;
+  field-sizing: content;
+  max-height: 60vh;
+}
+select {
+  cursor: pointer;
+}
+option {
+  background: var(--panel2);
+  color: var(--tinta);
+}
+input[type='checkbox'] {
+  accent-color: var(--viva);
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0;
+}
+input[type='color'] {
+  width: 100%;
+  height: 2.2em;
+  padding: 2px;
+  border: 1px solid var(--raya);
+  background: none;
+  border-radius: 3px;
+}
+input[type='range'] {
+  accent-color: var(--viva);
+  width: 100%;
+}
+input[type='number'] {
+  appearance: textfield;
+}
+::-webkit-inner-spin-button {
+  display: none;
+}
+::placeholder {
+  color: var(--tinta2);
+  opacity: 0.8;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-height: 2.15em;
+  padding: 0.25em 0.8em;
+  border: 1px solid var(--raya);
+  border-radius: 3px;
+  background: var(--panel2);
+  white-space: nowrap;
+  text-decoration: none;
+}
+.btn:hover {
+  border-color: var(--viva);
+}
+.btn[aria-pressed='true'] {
+  border-color: var(--viva);
+  color: var(--viva);
+}
+.btn.pri,
+.ib.pri {
+  background: var(--viva);
+  color: var(--sobre-viva);
+  border-color: var(--viva);
+  font-weight: 700;
+}
+.btn.pri:hover,
+.ib.pri:hover {
+  filter: brightness(1.12);
+}
+.btn.mal {
+  background: var(--mal);
+  color: var(--sobre-mal);
+  border-color: var(--mal);
+  font-weight: 700;
+}
+.ib {
+  display: inline-grid;
+  place-items: center;
+  width: 2.05em;
+  height: 2.05em;
+  border-radius: 3px;
+  color: var(--tinta2);
+  flex: none;
+}
+.ib:hover,
+.ib[aria-pressed='true'] {
+  background: var(--panel2);
+  color: var(--viva);
+}
+.ib.pri {
+  width: 2.3em;
+}
+.ib.dano:hover,
+.dano:hover {
+  color: var(--mal);
+  border-color: var(--mal);
+}
+.gira .ico {
+  animation: gira 1s linear infinite;
+}
+@keyframes gira {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.par {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.par > input {
+  flex: 1;
+  width: auto;
+}
+.campo {
+  display: grid;
+  gap: 0.15rem;
+  align-content: start;
+}
+.campo > span {
+  color: var(--tinta2);
+  font-size: 0.88rem;
+}
+.campo > input[type='checkbox'] {
+  justify-self: start;
+}
+.rejilla {
+  display: grid;
+  gap: 0.7rem;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+.cinco {
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+}
+.seis {
+  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+}

@@ -1,0 +1,128 @@
+/* hoja de cálculo */
+.detalle:has(.hoja-calculo) {
+  padding: 0.6rem 0.8rem 0;
+  overflow: hidden;
+}
+.hoja-calculo {
+  height: 100%;
+  grid-template-rows: auto 1fr;
+  gap: 0.3rem;
+}
+.calculo {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+.calculo .barra {
+  position: static;
+}
+.linea-f {
+  padding: 0.35rem 0;
+  flex-wrap: nowrap;
+}
+.ref {
+  min-width: 5.5rem;
+  text-align: center;
+  color: var(--tinta2);
+}
+.rejas {
+  overflow: auto;
+  position: relative;
+  outline: none;
+  border: 1px solid var(--raya);
+  font-size: 0.95rem;
+  user-select: none;
+}
+.rejas table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.rejas td,
+.rejas th {
+  border-right: 1px solid var(--raya);
+  border-bottom: 1px solid var(--raya);
+  height: 1.75em;
+  padding: 0 0.4em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rejas th {
+  background: var(--panel);
+  color: var(--tinta2);
+  font-weight: 400;
+  text-align: center;
+  font-size: 0.85em;
+}
+.rejas thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.rejas tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.rejas thead th:first-child {
+  left: 0;
+  z-index: 3;
+}
+.rejas thead i {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+}
+.rejas .error {
+  color: var(--mal);
+}
+.rejas > .btn {
+  margin: 0.6rem;
+}
+.fija tbody tr:first-child td,
+.fija tbody tr:first-child th {
+  position: sticky;
+  top: 1.6em;
+  z-index: 1;
+  background-color: var(--panel);
+}
+.marco {
+  position: absolute;
+  border: 2px solid var(--viva);
+  pointer-events: none;
+  background: color-mix(in srgb, var(--viva) 9%, transparent);
+  z-index: 1;
+}
+.marco i {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  background: var(--viva);
+  border: 1px solid var(--fondo);
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.celda {
+  position: absolute;
+  z-index: 4;
+  border: 2px solid var(--viva) !important;
+  border-radius: 0 !important;
+  padding: 0 0.3em !important;
+  background: var(--fondo) !important;
+}
+.calculo > .pestanas {
+  border: 0;
+  padding: 0.2rem 0;
+}
+.resumen {
+  margin-left: auto;
+  color: var(--tinta2);
+  white-space: pre;
+  padding-right: 0.5rem;
+}

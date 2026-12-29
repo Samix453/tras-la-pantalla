@@ -1,0 +1,221 @@
+/* encima de todo */
+.menu {
+  position: fixed;
+  z-index: 60;
+  background: var(--panel2);
+  border: 1px solid var(--raya);
+  border-radius: 4px;
+  padding: 0.3rem;
+  min-width: 11rem;
+  max-width: 24rem;
+  max-height: 72vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 26px #0008;
+}
+.menu > button {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  width: 100%;
+  padding: 0.32em 0.7em;
+  border-radius: 3px;
+}
+.menu > button:hover,
+.menu > button:focus-visible,
+.menu > button.on:where(.sugerir *) {
+  background: var(--viva);
+  color: var(--sobre-viva);
+  outline: none;
+}
+.menu > button:hover small,
+.menu > button.on:where(.sugerir *) small {
+  color: inherit;
+}
+.menu small {
+  margin-left: auto;
+}
+.menu hr {
+  border: 0;
+  border-top: 1px solid var(--raya);
+  margin: 0.3rem 0;
+}
+.menu .malo {
+  color: var(--mal);
+}
+.menu .malo:hover,
+.menu .malo:focus-visible {
+  background: var(--mal);
+  color: var(--sobre-mal);
+}
+.menu:not(.sugerir) > .on {
+  font-weight: 700;
+}
+.nota {
+  padding: 0.4rem 0.7rem;
+  display: grid;
+  gap: 0.4rem;
+}
+dialog {
+  border: 1px solid var(--raya);
+  border-radius: 5px;
+  background: var(--panel);
+  color: inherit;
+  padding: 0;
+  width: min(30rem, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+}
+dialog.ancho {
+  width: min(56rem, 96vw);
+}
+dialog::backdrop {
+  background: #000a;
+}
+.dlg {
+  padding: 1.1rem 1.3rem 1.3rem;
+  display: grid;
+  gap: 1rem;
+}
+.dlg > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dlg > header h2 {
+  font-size: 1.6rem;
+}
+.dlg form {
+  display: grid;
+  gap: 0.8rem;
+}
+.dlg footer {
+  display: flex;
+  justify-content: end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+dialog .perfil > header h1,
+dialog .perfil > header:has(> div > h1:only-child):not(:has(img)) {
+  display: none;
+}
+.grande {
+  width: 100%;
+}
+.con-retrato {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1rem;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+legend {
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--viva);
+  padding: 0;
+}
+.fila-rasgo {
+  display: grid;
+  grid-template-columns: 12rem 1fr auto;
+  gap: 0.4rem;
+  align-items: start;
+}
+.marcas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.25rem;
+}
+.marcas label {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+}
+.fallos {
+  color: var(--mal);
+  display: grid;
+  gap: 0.3rem;
+  overflow-wrap: anywhere;
+}
+.fallos:empty {
+  display: none;
+}
+.resultados {
+  display: grid;
+  margin-top: 0.6rem;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.resultados button {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35em 0.7em;
+  border-radius: 3px;
+}
+.resultados button:hover,
+.resultados .on {
+  background: var(--panel2);
+}
+.resultados .on {
+  box-shadow: inset 3px 0 var(--viva);
+}
+#avisos {
+  position: fixed;
+  z-index: 70;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.4rem;
+  justify-items: center;
+  pointer-events: none;
+}
+.aviso {
+  pointer-events: auto;
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  background: var(--panel2);
+  border: 1px solid var(--raya);
+  border-radius: 4px;
+  padding: 0.5rem 0.9rem;
+  box-shadow: 0 6px 20px #0007;
+}
+.aviso.malo {
+  border-color: var(--mal);
+}
+.muestras {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.5rem;
+}
+.muestras button {
+  padding: 0.7rem 0.8rem;
+  border: 2px solid;
+  border-radius: 4px;
+  font-family: var(--titulo);
+  font-size: 1.15rem;
+}
+.muestras button[aria-pressed='true'] {
+  outline: 2px solid var(--viva);
+  outline-offset: 2px;
+}
+.muestras i {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  margin-right: 0.3em;
+}
+.temas {
+  display: grid;
+  gap: 1.2rem;
+}
+.temas details {
+  overflow-wrap: anywhere;
+}

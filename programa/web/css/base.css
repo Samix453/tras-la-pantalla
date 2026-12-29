@@ -1,0 +1,98 @@
+/* Los colores vienen de temas.js. --viva: lo que se toca y lo que vive. --mal: daño y peligro. */
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+html {
+  font-size: var(--base, 19px);
+}
+body {
+  margin: 0;
+  height: 100vh;
+  display: grid;
+  grid-template: 100% / auto minmax(0, 1fr) auto;
+  background: var(--fondo);
+  color: var(--tinta);
+  font:
+    400 1rem/1.42 var(--texto),
+    'Segoe UI',
+    sans-serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow: hidden;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+h1,
+.nombre,
+.campana,
+.texto :is(h1, h2, h3) {
+  font-family: var(--titulo), var(--texto), serif;
+  font-weight: 600;
+  line-height: 1.12;
+}
+h2,
+h3,
+h4 {
+  line-height: 1.2;
+  font-weight: 700;
+}
+h1 {
+  font-size: 1.95rem;
+}
+h2 {
+  font-size: 1.18rem;
+}
+ul,
+ol {
+  padding-left: 1.2em;
+}
+a {
+  color: inherit;
+}
+[hidden] {
+  display: none !important;
+}
+img {
+  max-width: 100%;
+}
+small {
+  font-size: 0.84rem;
+  color: var(--tinta2);
+}
+.ico {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+  vertical-align: -0.2em;
+}
+:focus-visible {
+  outline: 2px solid var(--viva);
+  outline-offset: 2px;
+}
+::selection {
+  background: color-mix(in srgb, var(--viva) 40%, transparent);
+}
+::highlight(busca) {
+  background: var(--viva);
+  color: var(--sobre-viva);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--raya) transparent;
+}

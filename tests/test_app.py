@@ -1,10 +1,12 @@
 """python -m unittest discover tests"""
-import io, json, os, subprocess, sys, tempfile, time, unittest, urllib.error, urllib.request, zipfile
+
+import io, json, os, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.request, zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ))
-import nivel20, oficina  # noqa: E402
+sys.path.insert(0, str(RAIZ / "programa"))
+import nivel20, oficina, ventana  # noqa: E402
 
 FICHA = """<html><head><meta content='Nara - Personaje para D&amp;D 5' property='og:title'><meta content='https://nivel20.com/images/x.png' property='og:image'></head><body>
 <h1>Nara</h1><p>Elfa</p><p>Maga 3</p><p>Nivel 3</p>
@@ -12,7 +14,8 @@ FICHA = """<html><head><meta content='Nara - Personaje para D&amp;D 5' property=
 <p>Tiradas de salvación</p><p>Inteligencia (Int)</p><p>+6</p><p>Ataques</p><p>Daño</p><p>Daga</p><p>+5</p><p>1d4+3</p><p>Habilidades</p><p>Arcanos (Int)</p><p>+6</p><p>Percepción (Sab)</p><p>−1</p></div>
 <div id='panel-background'><p><strong>Idiomas</strong>: Común, élfico.</p><p><strong>Alineamiento</strong>: Neutral</p></div>
 <div id='panel-magic'><p>CD Salvación</p><p>14</p><p>Bonif. ataque</p><p>+6</p><a data-floating-title="Escudo">Escudo<p>Nv. 1</p></a></div></body></html>""".replace(
-    "{ab}", "".join(f"<p>{a}</p><p>+0</p><p>{n}</p>" for a, n in zip(nivel20.ABILS, (8, 16, 12, 18, 9, 11))))
+    "{ab}", "".join(f"<p>{a}</p><p>+0</p><p>{n}</p>" for a, n in zip(nivel20.ABILS, (8, 16, 12, 18, 9, 11)))
+)
 
 
 class Nivel20(unittest.TestCase):
@@ -32,7 +35,9 @@ class Nivel20(unittest.TestCase):
 
 class Oficina(unittest.TestCase):
     def test_word(self):
-        out = oficina.docx_to_html(oficina.html_to_docx("<h1>Uno</h1><p>Hola <b>ñu</b> &amp; más</p><ul><li>a</li></ul>"), None)
+        out = oficina.docx_to_html(
+            oficina.html_to_docx("<h1>Uno</h1><p>Hola <b>ñu</b> &amp; más</p><ul><li>a</li></ul>"), None
+        )
         for x in ("<h1>Uno</h1>", "<b>ñu</b>", "&amp;", "<li>a</li>"):
             self.assertIn(x, out)
 
@@ -44,16 +49,40 @@ class Oficina(unittest.TestCase):
         ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
         z = io.BytesIO()
         with zipfile.ZipFile(z, "w") as f:
-            f.writestr("xl/workbook.xml", f'<workbook {ns}><sheets><sheet name="H" sheetId="1" r:id="r1"/></sheets></workbook>')
-            f.writestr("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="r1" Target="worksheets/a.xml"/></Relationships>')
-            f.writestr("xl/styles.xml", f'<styleSheet {ns}><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>')
-            f.writestr("xl/worksheets/a.xml", f'<worksheet {ns}><sheetData><row><c r="A1"><v>0.125</v></c><c r="B1" s="1"><v>45291</v></c><c r="C1"><f t="shared" ref="C1:C2" si="0">A1*$A$1</f><v>1</v></c></row>'
-                       '<row><c r="A2"><v>1E-3</v></c><c r="C2"><f t="shared" si="0"/><v>1</v></c></row></sheetData></worksheet>')
+            f.writestr(
+                "xl/workbook.xml",
+                f'<workbook {ns}><sheets><sheet name="H" sheetId="1" r:id="r1"/></sheets></workbook>',
+            )
+            f.writestr(
+                "xl/_rels/workbook.xml.rels",
+                '<Relationships><Relationship Id="r1" Target="worksheets/a.xml"/></Relationships>',
+            )
+            f.writestr(
+                "xl/styles.xml",
+                f'<styleSheet {ns}><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>',
+            )
+            f.writestr(
+                "xl/worksheets/a.xml",
+                f'<worksheet {ns}><sheetData><row><c r="A1"><v>0.125</v></c><c r="B1" s="1"><v>45291</v></c><c r="C1"><f t="shared" ref="C1:C2" si="0">A1*$A$1</f><v>1</v></c></row>'
+                '<row><c r="A2"><v>1E-3</v></c><c r="C2"><f t="shared" si="0"/><v>1</v></c></row></sheetData></worksheet>',
+            )
         c = {k: v["v"] for k, v in oficina.xlsx_to_tabs(z.getvalue())[0]["cells"].items()}
-        self.assertEqual(c, {"A1": "0,125", "B1": "31/12/2023", "C1": "=A1*$A$1", "A2": "0,001", "C2": "=A2*$A$1"})
+        self.assertEqual(
+            c, {"A1": "0,125", "B1": "31/12/2023", "C1": "=A1*$A$1", "A2": "0,001", "C2": "=A2*$A$1"}
+        )
 
     def test_word_formatos(self):
-        x = zipfile.ZipFile(io.BytesIO(oficina.html_to_docx('<blockquote><p>Lee</p></blockquote><ul><li><p>x</p></li></ul><pre>a\nb</pre><p><span style="text-decoration-line: underline line-through">s</span></p>'))).read("word/document.xml").decode()
+        x = (
+            zipfile.ZipFile(
+                io.BytesIO(
+                    oficina.html_to_docx(
+                        '<blockquote><p>Lee</p></blockquote><ul><li><p>x</p></li></ul><pre>a\nb</pre><p><span style="text-decoration-line: underline line-through">s</span></p>'
+                    )
+                )
+            )
+            .read("word/document.xml")
+            .decode()
+        )
         for k in ('w:val="Quote"', "<w:numPr>", "<w:br/>", "<w:strike/>", '<w:u w:val="single"/>'):
             self.assertIn(k, x)
 
@@ -62,16 +91,24 @@ class Servidor(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        cls.p = subprocess.Popen([sys.executable, str(RAIZ / "server.py"), "--sin-navegador"], env={**os.environ, "TLP_DATOS": cls.tmp.name, "TLP_PUERTO": "5399"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cls.p = subprocess.Popen(
+            [sys.executable, str(RAIZ / "programa" / "server.py")],
+            env={**os.environ, "TLP_DATOS": cls.tmp.name, "TLP_PUERTO": "5399"},
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         for _ in range(50):
             try:
-                cls.pide("/"); break
+                cls.pide("/")
+                break
             except OSError:
-                time.sleep(.1)
+                time.sleep(0.1)
 
     @classmethod
     def tearDownClass(cls):
-        cls.p.terminate(); cls.p.wait(); cls.tmp.cleanup()
+        cls.p.terminate()
+        cls.p.wait()
+        cls.tmp.cleanup()
 
     @staticmethod
     def pide(path, data=None, method=None, **headers):
@@ -84,12 +121,19 @@ class Servidor(unittest.TestCase):
     def falla(self, code, *a, **k):
         with self.assertRaises(urllib.error.HTTPError) as e:
             self.pide(*a, **k)
-        self.assertEqual(e.exception.code, code); e.exception.close()
+        self.assertEqual(e.exception.code, code)
+        e.exception.close()
 
     def test_campana_completa(self):
-        c = json.loads(self.pide("/api/campaign", {"campaign": {"name": "Peña"}, "data": {"enc": [{"id": "a"}, {"id": "b"}]}}))["id"]
+        c = json.loads(
+            self.pide(
+                "/api/campaign", {"campaign": {"name": "Peña"}, "data": {"enc": [{"id": "a"}, {"id": "b"}]}}
+            )
+        )["id"]
         self.pide(f"/api/e/{c}/enc/a", {"id": "a", "x": 1}, "PUT")
-        self.assertEqual([x["id"] for x in json.loads(self.pide(f"/api/all/{c}"))["enc"]], ["a", "b"])  # guardar no cambia el orden
+        self.assertEqual(
+            [x["id"] for x in json.loads(self.pide(f"/api/all/{c}"))["enc"]], ["a", "b"]
+        )  # guardar no cambia el orden
         z = self.pide(f"/api/export/{c}")
         n = json.loads(self.pide("/api/import", z))["id"]
         self.assertNotEqual(n, c)
@@ -110,6 +154,21 @@ class Servidor(unittest.TestCase):
         self.falla(400, "/api/import", b"nada")
         self.falla(400, "/api/file", b"<svg/>", **{"Content-Type": "image/svg+xml"})
         self.falla(400, "/api/docx-in", b"nada")
+        self.falla(400, "/api/abrir", {"url": "file:///C:/Windows/notepad.exe"})
+
+
+class Ventana(unittest.TestCase):
+    def test_se_apaga_al_cerrar_la_ultima_ventana(self):
+        srv = SimpleNamespace(shutdown=lambda: apagado.append(1))
+        apagado, ventana.ESPERA = [], 0
+        ventana.server.clients.add("ventana")
+        t = threading.Thread(target=ventana.cerrar_al_salir, args=(srv,), daemon=True)
+        t.start()
+        t.join(1.5)
+        self.assertFalse(apagado)  # con una ventana abierta, sigue
+        ventana.server.clients.clear()
+        t.join(5)
+        self.assertTrue(apagado)
 
 
 if __name__ == "__main__":

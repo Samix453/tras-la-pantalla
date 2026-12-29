@@ -1,0 +1,67 @@
+# Guía del código
+
+App de escritorio para dirigir D&D 5e. Un servidor local en Python (solo biblioteca estándar) y una interfaz en JavaScript y CSS normales. **No hay compilación ni dependencias**: guardas un archivo, pulsas F5 en la app y ya se ve. Si cambias Python, cierra la app y ábrela otra vez.
+
+## Dónde está cada cosa
+
+### Aspecto (`programa/web/`)
+
+| Para cambiar | Edita |
+| --- | --- |
+| Colores de los temas, letras, tamaño | `js/temas.js` (`TEMAS`, `TITULOS`, `TEXTOS`, `DEF`) |
+| Títulos, enlaces, base de la página | `css/base.css` |
+| Botones, campos, pestañas | `css/controles.css` |
+| Iconos | `js/nucleo/iconos.js` (`P`) |
+| Menú lateral | `css/menu.css` + `js/app.js` |
+| Lista a la izquierda y detalle; ancho de la columna (`--ancho`) | `css/lista.css` + `js/lista.js` |
+| Ventanas, avisos, menús «···» | `css/ventanas.css` + `js/nucleo/ventanas.js` |
+| Pantallas estrechas e impresión | `css/pantallas-pequenas.css` |
+
+`css/app.css` solo ordena los demás: lo de abajo gana.
+
+### Pantallas
+
+| Pantalla | JavaScript | CSS |
+| --- | --- | --- |
+| Portada | `campanas.js`, `aventura.js` (la de ejemplo) | `portada.css` |
+| Mesa | `mesa.js` | `mesa.css` |
+| Mapa | `mapa.js` (manejo), `lamina.js` (dibujo) | `mapa-conexiones.css` |
+| Personajes | `personajes.js` | `ficha.css` |
+| Mundo y Documentos | `mundo.js`, `vinculos.js`, `editor.js` | `editor.css` |
+| Conexiones | `grafo.js` | `mapa-conexiones.css` |
+| Hojas | `hojas.js`, `formulas.js` | `hojas.css` |
+| Bestiario | `criaturas.js` | `ficha.css` |
+| Arsenal, Conjuros, Reglas, Azar | `compendio.js`; textos en `reglas.js` y `azar.js` | `consulta.css` |
+| Dados | `dados.js` | `dados.css` |
+| Ventana de los jugadores | `jugadores.js`, `../jugadores.html` | `jugadores.css` |
+
+### Lo común
+
+Las pantallas importan de `js/nucleo.js`, que reúne `js/nucleo/`: `basico` (crear elementos con `h`), `iconos`, `datos` (`list`, `get`, `save`, `add`, `del`), `ventanas`, `html` (limpieza de lo que viene de fuera) y `referencias` (enlaces y buscador).
+
+### Python (`programa/`)
+
+`ventana.py` abre la app y la apaga al cerrar · `server.py` guarda y sirve · `nivel20.py` lee fichas · `oficina.py` lee y escribe Word y Excel · `acceso.py` crea el icono del escritorio.
+
+## Reglas de diseño
+
+1. **No repetir información**: si un dato ya se ve en la pantalla, no se pone otra vez.
+2. **Texto mínimo**: ni explicaciones ni subtítulos. Un botón de icono lleva su nombre en `title` (usa `ib()`).
+3. Colores siempre con variables: `--fondo --panel --panel2 --raya --tinta --tinta2 --viva --mal`. `--viva` es lo que se toca y la vida; `--mal`, el daño y el peligro. Letras: `--titulo` y `--texto`.
+4. En pantallas anchas el contenido va centrado. Mira 1920 y 1280 de ancho.
+5. Lo que no deben ver los jugadores (niebla, fichas ocultas) se tapa al dibujar con `player: true` (`lamina.js`) y se quita de los turnos en `jugadores.js`. Si añades algo a esa ventana, compruébalo con una ficha oculta.
+
+## Probar
+
+Con datos aparte, para no tocar las partidas de verdad (PowerShell):
+
+```powershell
+$env:TLP_DATOS="$env:TEMP\tlp"; $env:TLP_PUERTO=5321; python programa/server.py
+```
+
+- Python: `python -m unittest discover tests`
+- JavaScript: abre `http://127.0.0.1:5321/pruebas.html`; debe decir «Todo bien».
+
+Formato, si tienes las herramientas: `prettier --write programa/web` y `ruff format --line-length 110`.
+
+**No toques `datos/`**: son las partidas del usuario.

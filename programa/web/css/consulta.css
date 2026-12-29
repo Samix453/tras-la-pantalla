@@ -1,0 +1,65 @@
+/* tarjetas de consulta */
+.cabecera {
+  display: flex;
+  gap: 1rem;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 1.2rem;
+  flex-wrap: wrap;
+}
+.cabecera .pestanas {
+  max-width: 100%;
+}
+.cabecera input {
+  width: 13rem;
+}
+.tarjetas {
+  columns: 21rem;
+  column-gap: 2rem;
+}
+.tarjetas section {
+  break-inside: avoid;
+  margin-bottom: 1.4rem;
+  border-top: 2px solid var(--raya);
+  padding-top: 0.45rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.tarjetas ul {
+  padding-left: 1.05em;
+}
+.tarjetas li::marker {
+  color: var(--viva);
+}
+.tarjetas table {
+  border-collapse: collapse;
+}
+.tarjetas th {
+  text-align: left;
+  font-weight: 700;
+  padding: 0.1rem 0.9rem 0.1rem 0;
+  vertical-align: top;
+}
+.tarjetas td {
+  padding: 0.1rem 0;
+}
+.titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+.titulo:hover {
+  color: var(--viva);
+}
+.sale {
+  font-size: 1.08rem;
+}
+.sale:empty,
+.sale:empty + .par > :first-child,
+.sale:empty + .par:not(:has(:nth-child(2))) {
+  display: none !important;
+}
+.nueva {
+  border: 0 !important;
+}

@@ -1,0 +1,16 @@
+/* Solo el índice: cada parte vive en su archivo. El orden importa (lo de abajo gana). */
+@import 'base.css';
+@import 'controles.css';
+@import 'menu.css';
+@import 'lista.css';
+@import 'ficha.css';
+@import 'mesa.css';
+@import 'editor.css';
+@import 'hojas.css';
+@import 'mapa-conexiones.css';
+@import 'consulta.css';
+@import 'dados.css';
+@import 'ventanas.css';
+@import 'portada.css';
+@import 'jugadores.css';
+@import 'pantallas-pequenas.css';
