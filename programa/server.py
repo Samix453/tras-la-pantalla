@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import nivel20, oficina
+from sincro import Sincro
 
 WEB = Path(__file__).resolve().parent / "web"
 ROOT = WEB.parent.parent
@@ -44,13 +45,14 @@ def connect():
     return con
 
 
-db = None
+db = sincro = None
 
 
 def put(c, coll, id_, obj):
     with lock:
         db.execute(
-            "INSERT INTO ent VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET j=excluded.j, t=excluded.t",
+            # siempre posterior a lo que había, aunque el reloj del otro equipo vaya adelantado
+            "INSERT INTO ent VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET j=excluded.j, t=MAX(excluded.t, t + 0.001)",
             (c, coll, id_, json.dumps(obj, ensure_ascii=False), time.time()),
         )
         db.commit()
@@ -59,7 +61,7 @@ def put(c, coll, id_, obj):
 def load(c):
     out = {}
     with lock:
-        for coll, j in db.execute("SELECT coll, j FROM ent WHERE c=? ORDER BY rowid", (c,)):
+        for coll, j in db.execute("SELECT coll, j FROM ent WHERE c=? AND j IS NOT NULL ORDER BY rowid", (c,)):
             out.setdefault(coll, []).append(json.loads(j))
     return out
 
@@ -271,6 +273,8 @@ class Handler(BaseHTTPRequestHandler):
     def get(self, path):
         if path == "/api/events":
             return self.events()
+        if path == "/api/sincro":
+            return self.reply(sincro.estado())
         if path.startswith("/api/all/"):
             return self.reply(load(path[9:]))
         if path.startswith("/api/export/"):
@@ -339,9 +343,11 @@ class Handler(BaseHTTPRequestHandler):
     def delete(self, path):
         c, coll, id_ = self.entity(path)
         with lock:
-            db.execute("DELETE FROM ent WHERE c=? AND coll=? AND id=?", (c, coll, id_))
+            # se vacía en vez de quitarse: así el borrado llega también al otro equipo
+            borra, t = "UPDATE ent SET j=NULL, t=MAX(?, t + 0.001) WHERE j IS NOT NULL AND c=?", time.time()
+            db.execute(borra + " AND coll=? AND id=?", (t, c, coll, id_))
             if c == "_" and coll == "campaigns":
-                db.execute("DELETE FROM ent WHERE c=?", (id_,))
+                db.execute(borra, (t, id_))
             db.commit()
         broadcast({"c": c, "coll": coll, "id": id_, "obj": None, "by": self.headers.get("X-Cliente", "")})
         self.reply({"ok": True})
@@ -355,6 +361,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Dirección no válida")
             webbrowser.open(url)
             return self.reply({"ok": True})
+        if path == "/api/sincro":
+            sincro.elegir(str(js().get("carpeta", "")).strip())
+            return self.reply(sincro.estado())
         if path == "/api/file":
             return self.reply({"url": save_file(raw, self.headers.get("Content-Type"))})
         if path == "/api/nivel20":
@@ -402,9 +411,11 @@ class Server(ThreadingHTTPServer):
 
 def crear():
     """OSError si ya hay una copia en marcha."""
-    global db
+    global db, sincro
     srv = Server(("127.0.0.1", PORT), Handler)
     db = connect()
+    sincro = Sincro(db, lock, DATA, broadcast)
+    threading.Thread(target=sincro.bucle, daemon=True).start()
     return srv
 
 
@@ -417,4 +428,4 @@ if __name__ == "__main__":  # solo el servidor, para programar o para otro naveg
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
-        pass
+        sincro.ciclo()

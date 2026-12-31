@@ -1,7 +1,7 @@
 /* pantalla de jugadores */
 .publico {
   display: block;
-  background: #0b0a0a;
+  background: #000;
 }
 .publico canvas,
 #imagen {
@@ -13,48 +13,81 @@
 #imagen {
   object-fit: contain;
 }
+#imagen.espera {
+  object-fit: cover;
+}
 #turnos {
   position: fixed;
-  right: 1rem;
-  top: 1rem;
+  inset: clamp(8px, 1.6vw, 24px) clamp(8px, 1.6vw, 24px) auto auto;
   list-style: none;
-  padding: 0.3rem;
-  background: color-mix(in srgb, var(--panel) 92%, transparent);
-  border-radius: 4px;
-  font-size: 1.25rem;
-  min-width: 11rem;
+  padding: .36em;
+  background: var(--ondas), var(--cristal);
+  backdrop-filter: blur(14px);
+  border-block: 1px solid var(--filete);
+  font-size: clamp(17px, 1.55vw, 34px);
+  width: min(12em, 34vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
 }
 #turnos li {
-  padding: 0.2em 0.7em;
-  border-left: 4px solid transparent;
+  position: relative;
+  padding: .32em .55em .32em 1.45em;
+  font-style: italic;
 }
 #turnos .turno {
-  border-color: var(--viva);
+  color: var(--oro);
   font-weight: 700;
-  background: var(--panel2);
+  box-shadow: var(--foco);
+  background: var(--fondo);
+  border-radius: .13em;
+}
+#turnos .turno::before {
+  content: '';
+  position: absolute;
+  left: .55em;
+  top: calc(50% - .24em);
+  width: .48em;
+  height: .48em;
+  background: currentColor;
+  transform: rotate(45deg);
 }
 #turnos small {
+  display: block;
   color: var(--mal);
-  margin-left: 0.5em;
+  font-size: .75em;
 }
 #tirada {
   position: fixed;
   left: 50%;
   top: 50%;
   translate: -50% -50%;
-  background: var(--panel);
-  border: 2px solid var(--viva);
-  border-radius: 6px;
-  padding: 1rem 3rem;
+  width: min(88vw, 23em);
+  font-size: clamp(18px, 2.2vw, 42px);
+  background: var(--ondas), linear-gradient(90deg, var(--cristal), var(--fondo), var(--cristal));
+  backdrop-filter: blur(14px);
+  padding: .55em 1.5em .9em;
   text-align: center;
-  animation: cae 0.4s;
+  animation: cae .32s;
+  overflow-wrap: anywhere;
+  clip-path: polygon(4% 0,96% 0,100% 50%,96% 100%,4% 100%,0 50%);
+}
+#tirada::before, #tirada::after {
+  content: '';
+  display: block;
+  height: .9em;
+  background: var(--oro);
+  mask: url('../adorno.svg') center / contain no-repeat;
 }
 #tirada span {
   display: block;
-  font-size: 1.5rem;
+  margin-top: .35em;
+  font-style: italic;
 }
 #tirada strong {
-  font: 600 8rem/1 var(--titulo);
+  font: 600 min(5.2em, 36vh)/1.08 var(--titulo);
+  color: var(--oro);
 }
 #tirada.critico strong {
   color: var(--viva);

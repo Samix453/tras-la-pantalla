@@ -147,6 +147,7 @@ export function view(root, id) {
     'aria-label': 'Herramientas',
     'aria-orientation': 'vertical',
   });
+  const players = btn('Jugadores', (e) => playersMenu(e.currentTarget), {}, 'pantalla');
   const box = h(
     'div.mapa',
     cv,
@@ -162,7 +163,7 @@ export function view(root, id) {
       ),
       ib('mas', 'Crear mapa', create),
       btn('Ficha', (e) => tokenMenu(e.currentTarget), {}, 'personajes'),
-      btn('Jugadores', (e) => playersMenu(e.currentTarget), {}, 'pantalla'),
+      players,
       ib('puntos', 'Más sobre el mapa', (e) => mapMenu(e.currentTarget)),
     ),
     tools,
@@ -227,6 +228,8 @@ export function view(root, id) {
   const draw = () => {
     raf = 0;
     if (!live || !W) return;
+    const shared = get('shared', 'shared');
+    players.classList.toggle('emitiendo', shared?.map === m.id && !shared.img);
     const ts = resolve(m);
     if (drag?.t && drag.pos) {
       const t = ts.find((x) => x.id === drag.t.id);
@@ -296,7 +299,7 @@ export function view(root, id) {
         if (ping) {
           const k = (performance.now() - ping.t) / 900;
           if (k < 1) {
-            g.strokeStyle = css.getPropertyValue('--mal');
+            g.strokeStyle = css.getPropertyValue('--viva');
             g.lineWidth = 3 / z;
             g.globalAlpha = 1 - k;
             g.beginPath();
@@ -310,18 +313,27 @@ export function view(root, id) {
     });
   };
   const fit = () => {
-    const z = Math.min((W - 90) / m.w, (H - 90) / m.h);
-    cam = views[m.id] = { z, x: (W - m.w * z) / 2 + 20, y: (H - m.h * z) / 2 + 24 };
+    const rail = opt.hidden ? tools : opt,
+      bar = box.querySelector('.arriba'),
+      left = Math.min(W * .48, rail.offsetLeft + rail.offsetWidth + 10),
+      top = Math.min(H * .45, bar.offsetTop + bar.offsetHeight + 10),
+      z = Math.min((W - left - 12) / m.w, (H - top - 12) / m.h);
+    cam = views[m.id] = {
+      z, fit: true,
+      x: (W + left - 12 - m.w * z) / 2,
+      y: (H + top - 12 - m.h * z) / 2,
+    };
     wake();
   };
   const ro = new ResizeObserver(() => {
     W = box.clientWidth;
     H = box.clientHeight;
-    if (!W) return;
+    if (!W || !H) return;
     cv.width = W * devicePixelRatio;
     cv.height = H * devicePixelRatio;
     css = getComputedStyle(box);
-    cam ? draw() : (fit(), draw());
+    if (!cam || cam.fit) fit();
+    else draw();
   });
   ro.observe(box);
   const at = (e) => {
@@ -680,6 +692,7 @@ export function view(root, id) {
     }[tool];
     opt.replaceChildren(...(o ? o().filter(Boolean) : []));
     opt.hidden = !o;
+    if (W && H && cam?.fit) fit();
     cv.style.cursor = tool === 'mover' ? '' : 'crosshair';
   }
   function stroke(p) {
@@ -796,6 +809,7 @@ export function view(root, id) {
       return;
     }
     if (drag.pan) {
+      cam.fit = false;
       cam.x = drag.cx + e.clientX - drag.x;
       cam.y = drag.cy + e.clientY - drag.y;
     } else if (drag.t) {
@@ -896,6 +910,7 @@ export function view(root, id) {
       z = clamp(cam.z * Math.exp(-e.deltaY * 0.0014), 4, 200);
     cam.x += p.x * (cam.z - z);
     cam.y += p.y * (cam.z - z);
+    cam.fit = false;
     cam.z = z;
     wake();
   };
@@ -1188,8 +1203,10 @@ export function view(root, id) {
       ].filter(Boolean),
     );
   }
-  const share = (p) =>
+  const share = (p) => {
     save('shared', { ...(get('shared', 'shared') || { id: 'shared' }), ...p }, { wait: 0 });
+    wake();
+  };
   function playersMenu(b) {
     const s = get('shared', 'shared') || {};
     menu(b, [
@@ -1197,7 +1214,7 @@ export function view(root, id) {
         label: 'Abrir su pantalla',
         icon: 'pantalla',
         run: () => {
-          if (!s.map) share({ map: m.id, view: null });
+          if (!s.map && !s.img && !s.black) share({ map: m.id, view: null, auto: false });
           window.open('/jugadores#' + S.c, 'jugadores', 'width=1100,height=750');
         },
       },
@@ -1205,14 +1222,23 @@ export function view(root, id) {
       {
         label: 'Enseñar este mapa',
         icon: 'mapa',
-        on: s.map === m.id && !s.img,
-        run: () => share({ map: m.id, img: null, view: null }),
+        on: s.map === m.id && !s.img && !s.auto && !s.view,
+        run: () => share({ map: m.id, img: null, view: null, auto: false, black: false }),
+      },
+      {
+        label: 'Encuadrar zona revelada',
+        icon: 'niebla',
+        on: s.map === m.id && !s.img && s.auto,
+        run: () => share({ map: m.id, img: null, view: null, auto: true, black: false }),
       },
       {
         label: 'Llevar aquí su vista',
         icon: 'centro',
+        on: s.map === m.id && !s.img && !!s.view,
         run: () =>
           share({
+            auto: false,
+            black: false,
             map: m.id,
             img: null,
             view: { x: (W / 2 - cam.x) / cam.z, y: (H / 2 - cam.y) / cam.z, w: W / cam.z, h: H / cam.z },
@@ -1224,7 +1250,7 @@ export function view(root, id) {
         run: async () => {
           try {
             const f = await pickFile('image/*');
-            if (f) share({ img: await upload(f) });
+            if (f) share({ img: await upload(f), black: false });
           } catch (e) {
             oops(e);
           }
@@ -1236,7 +1262,13 @@ export function view(root, id) {
         on: !!s.order,
         run: () => share({ order: !s.order }),
       },
-      { label: 'Dejar en negro', icon: 'ojono', run: () => share({ map: null, img: null }) },
+      {
+        label: 'Pantalla de espera',
+        icon: 'pantalla',
+        on: s.img === '/horizonte.png',
+        run: () => share({ img: '/horizonte.png', black: false }),
+      },
+      { label: 'Dejar en negro', icon: 'ojono', run: () => share({ map: null, img: null, black: true, order: false }) },
     ]);
   }
   function mapMenu(b) {

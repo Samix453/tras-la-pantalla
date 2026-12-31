@@ -55,9 +55,11 @@ def main():
         srv = server.crear()
     except OSError:  # ya está en marcha: otra ventana sobre lo mismo
         return abrir()
+    server.sincro.primera.wait(5)  # que se abra ya con lo del otro equipo
     abrir()
     threading.Thread(target=cerrar_al_salir, args=(srv,), daemon=True).start()
     srv.serve_forever()
+    server.sincro.ciclo()
 
 
 if __name__ == "__main__":

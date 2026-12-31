@@ -2,18 +2,18 @@
 import { arbol, enOrden, pintar } from './objetos.js';
 
 export const TERR = {
-  s: ['Suelo', '#6b6357'],
-  m: ['Madera', '#7d5a3a'],
-  g: ['Hierba', '#4f6b3a'],
-  b: ['Bosque', '#2f4a2c'],
-  t: ['Tierra', '#7a6244'],
-  a: ['Agua', '#2f5f7d'],
-  n: ['Nieve', '#c3ccd1'],
-  l: ['Lava', '#c2481f'],
-  p: ['Puerta', '#b98d4a'],
-  x: ['Muro', '#26221f'],
+  s: ['Suelo', '#827e6c'],
+  m: ['Madera', '#906342'],
+  g: ['Hierba', '#779458'],
+  b: ['Bosque', '#325c46'],
+  t: ['Tierra', '#a08055'],
+  a: ['Agua', '#237880'],
+  n: ['Nieve', '#d1e6e3'],
+  l: ['Lava', '#bb4a28'],
+  p: ['Puerta', '#d3a456'],
+  x: ['Muro', '#293636'],
 };
-const COPAS = ['#4f7a34', '#3f6b30', '#5d8238'];
+const COPAS = ['#427658', '#37684e', '#68924f'];
 export const TAM = { Diminuto: 0.5, Pequeño: 1, Mediano: 1, Grande: 2, Enorme: 3, Gargantuesco: 4 };
 const imgs = {};
 export function image(src, ready) {
@@ -45,7 +45,8 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
   const dpr = devicePixelRatio || 1,
     z = cam.z;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = css.getPropertyValue('--fondo');
+  const ink = '#091819';
+  g.fillStyle = player ? ink : css.getPropertyValue('--fondo');
   g.fillRect(0, 0, W, H);
   g.translate(cam.x, cam.y);
   g.scale(z, z);
@@ -57,8 +58,17 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
   g.beginPath();
   g.rect(0, 0, m.w, m.h);
   g.clip();
-  g.fillStyle = '#151311';
+  g.fillStyle = '#152425';
   g.fillRect(0, 0, m.w, m.h);
+  const waves = !m.img && image('/trazos.svg', ready);
+  if (waves) {
+    g.save();
+    g.scale(1 / z, 1 / z);
+    g.fillStyle = g.createPattern(waves, 'repeat');
+    g.globalAlpha = .65;
+    g.fillRect(0, 0, m.w * z, m.h * z);
+    g.restore();
+  }
   const bg = image(m.img, ready);
   if (bg) {
     g.imageSmoothingQuality = 'high';
@@ -73,9 +83,14 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
         const r = hash(x, y);
         g.fillStyle = c === 'b' ? TERR.g[1] : t[1];
         g.fillRect(x, y, 1.01, 1.01);
-        g.fillStyle = `rgba(${r > 0.5 ? '255,255,255' : '0,0,0'},${Math.abs(r - 0.5) * (c === 'x' ? 0.1 : 0.18)})`;
+        g.fillStyle = `rgba(${r > 0.5 ? '255,255,255' : '0,0,0'},${Math.abs(r - 0.5) * (c === 's' ? 0.15 : 0.09)})`;
         g.fillRect(x, y, 1.01, 1.01);
         if (z < 14) continue;
+        if (c !== 'x' && c !== 'p') {
+          g.fillStyle = '#09171435';
+          if (at(m.cells, m, x, y - 1) === 'x') g.fillRect(x, y, 1, .2);
+          if (at(m.cells, m, x - 1, y) === 'x') g.fillRect(x, y, .13, 1);
+        }
         g.lineWidth = 0.04;
         g.strokeStyle = 'rgba(0,0,0,.28)';
         g.beginPath();
@@ -90,19 +105,26 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
           g.lineTo(x + ((r * 7) % 1), y + 0.66);
           g.stroke();
         } else if (c === 's') {
-          if (r > 0.6) {
-            g.moveTo(x + r * 0.5, y + 0.2);
-            g.lineTo(x + 0.5, y + r * 0.7);
-            g.lineTo(x + 0.8, y + 0.8);
+          // Losas biseladas, con pequeñas muescas de desgaste.
+          g.fillStyle = '#fff3bf28';
+          g.fillRect(x + .04, y + .03, .92, .045);
+          g.fillStyle = '#151d2142';
+          g.fillRect(x, y + .94, 1, .06);
+          if (r > .78) {
+            g.moveTo(x + .26, y);
+            g.lineTo(x + .4, y + .21);
+            g.lineTo(x + .33, y + .31);
+            g.lineTo(x + .53, y + .46);
             g.stroke();
           }
-        } else if (c === 'a') {
-          g.strokeStyle = 'rgba(255,255,255,.16)';
-          const o = y + 0.25 + r * 0.5;
-          g.moveTo(x + 0.15, o);
-          g.quadraticCurveTo(x + 0.35, o - 0.15, x + 0.5, o);
-          g.quadraticCurveTo(x + 0.65, o + 0.15, x + 0.85, o);
-          g.stroke();
+        } else if (c === 'a' || c === 'n') {
+          g.fillStyle = c === 'a' ? '#95ffea66' : '#ffffffaa';
+          const u = x + .12 + .38 * r, v = y + .18 + .44 * hash(y, x);
+          g.fillRect(u, v, .33, .045);
+          g.fillRect(u + .13, v + .11, .13, .036);
+          if (c === 'a' && at(m.cells, m, x, y - 1) !== 'a') {
+            g.fillRect(x, y, 1, .09);
+          }
         } else if (c === 'g' || c === 't') {
           g.strokeStyle = c === 'g' ? 'rgba(170,205,120,.35)' : 'rgba(0,0,0,.25)';
           for (let k = 0; k < 3; k++) {
@@ -118,18 +140,21 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
           g.arc(x + 0.2 + r * 0.6, y + 0.3 + hash(y, x) * 0.4, 0.1 + r * 0.12, 0, 7);
           g.fill();
         } else if (c === 'p') {
-          g.strokeStyle = 'rgba(0,0,0,.6)';
-          g.lineWidth = 0.07;
-          g.strokeRect(x + 0.08, y + 0.08, 0.84, 0.84);
+          g.fillStyle = '#543e2c';
+          g.fillRect(x + .09, y + .06, .82, .88);
+          g.fillStyle = '#ae7441';
+          for (let i = 0; i < 3; i++) g.fillRect(x + .16 + .24 * i, y + .12, .2, .76);
+          g.fillStyle = '#ffdf86';
           g.beginPath();
-          g.arc(x + 0.75, y + 0.5, 0.06, 0, 7);
-          g.stroke();
+          g.arc(x + .71, y + .51, .08, 0, 7);
+          g.fill();
         } else if (c === 'x') {
-          const s = at(m.cells, m, x, y + 1);
-          if (s && s !== 'x' && s !== ' ') {
-            g.fillStyle = 'rgba(255,240,210,.14)';
-            g.fillRect(x, y + 0.72, 1.01, 0.28);
-          }
+          g.fillStyle = '#ffffff19';
+          g.fillRect(x + .045, y + .04, .91, .69);
+          g.fillStyle = '#e8dca953';
+          g.fillRect(x + .045, y + .04, .91, .065);
+          g.fillStyle = '#0a121997';
+          g.fillRect(x, y + .76, 1, .24);
         }
       }
   // los árboles sobresalen de su casilla: van después del suelo y con un borde de una casilla más
@@ -146,7 +171,7 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
   for (const o of enOrden(m.props)) pintar(g, o);
   for (const d of m.draws || []) shape(g, d, z);
   if (m.grid !== false && z > 9) {
-    g.strokeStyle = m.img ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.09)';
+    g.strokeStyle = m.img ? 'rgba(0,0,0,.35)' : 'rgba(250,246,209,.105)';
     g.lineWidth = 1 / z;
     g.beginPath();
     for (let x = x0; x <= x1; x++) {
@@ -170,7 +195,7 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
       e = player ? 1 : 0;
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = player ? '#0b0a0a' : 'rgba(8,8,10,.62)';
+    g.fillStyle = player ? ink : 'rgba(2,20,26,.64)';
     for (let y = y0; y < y1; y++) {
       let s = -1;
       for (let x = x0; x <= x1; x++) {
@@ -246,13 +271,28 @@ function token(g, t, z, css, player, ready) {
     dead = t.max && t.hp <= 0;
   g.save();
   g.globalAlpha = t.hidden ? 0.45 : dead ? 0.5 : 1;
+  const gold = css.getPropertyValue('--oro');
+  g.fillStyle = '#061212';
+  g.beginPath();
+  g.arc(x, y, r + .065, 0, 7);
+  g.fill();
   if (t.on) {
-    g.fillStyle = css.getPropertyValue('--viva');
-    g.globalAlpha *= 0.4;
+    g.save();
+    g.strokeStyle = g.fillStyle = gold;
+    g.lineWidth = Math.max(.045, 2 / z);
+    g.shadowColor = gold;
+    g.shadowBlur = 6;
     g.beginPath();
-    g.arc(x, y, r + 0.16, 0, 7);
+    g.arc(x, y, r + .105, 0, 7);
+    g.stroke();
+    g.translate(x, y - r - .12);
+    g.beginPath();
+    g.moveTo(0, -.22);
+    g.lineTo(.13, -.04);
+    g.lineTo(0, .1);
+    g.lineTo(-.13, -.04);
     g.fill();
-    g.globalAlpha = t.hidden ? 0.45 : dead ? 0.5 : 1;
+    g.restore();
   }
   const col = t.color || css.getPropertyValue(t.foe ? '--mal' : '--viva');
   g.save();
@@ -284,11 +324,13 @@ function token(g, t, z, css, player, ready) {
     g.fillText(t.name.slice(0, n ? 1 : 2) + (n ? n[1] : ''), x, y + r * 0.06);
   }
   g.restore();
-  g.lineWidth = Math.max(0.06, 2.5 / z);
+  if (t.hidden) g.setLineDash([.16, .11]);
+  g.lineWidth = Math.max(0.045, 1.7 / z);
   g.strokeStyle = col;
   g.beginPath();
   g.arc(x, y, r, 0, 7);
   g.stroke();
+  g.setLineDash([]);
   if (dead) {
     g.strokeStyle = css.getPropertyValue('--mal');
     g.lineWidth = 0.1;
@@ -306,18 +348,21 @@ function token(g, t, z, css, player, ready) {
     g.fillStyle = css.getPropertyValue(v <= 0.25 ? '--mal' : '--viva');
     g.fillRect(x - w / 2, t.y + t.s - 0.13, w * v, 0.13);
   }
-  if (z > 26) {
-    const f = Math.min(0.42, 15 / z);
+  if (z > (player ? 22 : 26)) {
+    const f = Math.min(player ? .5 : .44, (player ? 19 : 15) / z);
     g.font = `600 ${f}px ${css.fontFamily}`;
     g.textAlign = 'center';
-    g.textBaseline = 'top';
-    g.lineWidth = f / 4;
-    g.strokeStyle = 'rgba(0,0,0,.85)';
-    g.fillStyle = '#fff';
-    const n = [t.name, ...(t.conds || [])];
-    n.forEach((s, i) => {
-      g.strokeText(s, x, t.y + t.s + 0.05 + i * f * 1.15);
-      g.fillText(s, x, t.y + t.s + 0.05 + i * f * 1.15);
+    g.textBaseline = 'middle';
+    [t.name, ...(t.conds || [])].forEach((label, i) => {
+      if (!label) return;
+      const w = g.measureText(label).width + f * .9,
+        cy = t.y + t.s + .05 + (i + .5) * f * 1.24;
+      g.fillStyle = '#081616e8';
+      g.beginPath();
+      g.roundRect(x - w / 2, cy - f * .62, w, f * 1.24, f * .19);
+      g.fill();
+      g.fillStyle = t.on && !i ? '#ffda7e' : '#fff6db';
+      g.fillText(label, x, cy);
     });
   }
   g.restore();

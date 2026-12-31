@@ -23,7 +23,7 @@ App de escritorio para dirigir D&D 5e. Un servidor local en Python (solo bibliot
 
 | Pantalla | JavaScript | CSS |
 | --- | --- | --- |
-| Portada | `campanas.js`, `aventura.js` (la de ejemplo) | `portada.css` |
+| Portada | `campanas.js`, `aventura.js` (la de ejemplo), `sincro.js` (ventana de sincronizar) | `portada.css` |
 | Mesa | `mesa.js` | `mesa.css` |
 | Mapa | `mapa.js` (manejo), `lamina.js` (dibujo), `objetos.js` (casas, muebles y árboles) | `mapa-conexiones.css` |
 | Personajes | `personajes.js` | `ficha.css` |
@@ -43,7 +43,7 @@ Las pantallas importan de `js/nucleo.js`, que reúne `js/nucleo/`: `basico` (cre
 
 ### Python (`programa/`)
 
-`ventana.py` abre la app y la apaga al cerrar · `server.py` guarda y sirve · `nivel20.py` lee fichas · `oficina.py` lee y escribe Word y Excel · `acceso.py` crea el icono del escritorio.
+`ventana.py` abre la app y la apaga al cerrar · `server.py` guarda y sirve · `sincro.py` pasa las partidas entre equipos por una carpeta en la nube · `nivel20.py` lee fichas · `oficina.py` lee y escribe Word y Excel · `acceso.py` crea el icono del escritorio.
 
 ## Reglas de diseño
 

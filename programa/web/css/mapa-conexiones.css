@@ -167,3 +167,63 @@ canvas.une {
   width: 1.4rem;
   height: 1.4rem;
 }
+
+/* Mapa de la mesa */
+.mapa .flota {
+  background: var(--ondas), var(--cristal);
+  border-color: var(--raya);
+  box-shadow: 0 .24rem .8rem #0004;
+}
+.mapa .arriba {
+  gap: .22rem;
+}
+.mapa .arriba select {
+  font-weight: 600;
+  border-color: transparent;
+  background-color: transparent;
+}
+.mapa .arriba .btn {
+  border-color: transparent;
+  background: transparent;
+  font-style: italic;
+}
+.mapa .arriba .emitiendo {
+  color: var(--viva);
+  border-color: currentColor;
+}
+.mapa .utiles, .mapa .opciones {
+  max-height: calc(100% - 5.2rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.mapa .utiles {
+  gap: .14rem;
+  padding: .3rem;
+}
+.mapa .utiles .ib {
+  flex-shrink: 0;
+}
+.mapa .utiles .ib[aria-pressed=true],
+.mapa .opciones .terrenos [aria-pressed=true] {
+  color: var(--oro);
+  background: var(--fondo);
+  border-color: transparent;
+  box-shadow: var(--foco);
+}
+.mapa .terrenos button {
+  padding: .28rem .55rem;
+  font-style: italic;
+}
+.mapa .terrenos i {
+  border: 1px solid var(--filete);
+  box-shadow: inset 0 2px #ffffff25, inset 0 -3px #0003;
+}
+.mapa .ficha {
+  max-width: 95%;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+}
+@media (max-width: 920px) {
+  .mapa .utiles, .mapa .opciones { max-height: calc(100% - 8.6rem) }
+}

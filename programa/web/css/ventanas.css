@@ -219,3 +219,5 @@ legend {
 .temas details {
   overflow-wrap: anywhere;
 }
+.sincro p { overflow-wrap: anywhere }
+.sincro .malo { color: var(--mal) }

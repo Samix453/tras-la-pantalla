@@ -1,12 +1,13 @@
 """python -m unittest discover tests"""
 
-import io, json, os, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.request, zipfile
+import io, json, os, sqlite3, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.request, zipfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "programa"))
-import nivel20, oficina, ventana  # noqa: E402
+import nivel20, oficina, sincro, ventana  # noqa: E402
 
 FICHA = """<html><head><meta content='Nara - Personaje para D&amp;D 5' property='og:title'><meta content='https://nivel20.com/images/x.png' property='og:image'></head><body>
 <h1>Nara</h1><p>Elfa</p><p>Maga 3</p><p>Nivel 3</p>
@@ -152,9 +153,79 @@ class Servidor(unittest.TestCase):
         self.falla(400, "/api/nivel20", {"url": "https://malo.example/characters/1"})
         self.falla(400, "/api/google", {"url": "https://malo.example"})
         self.falla(400, "/api/import", b"nada")
+        self.falla(400, "/api/sincro", {"carpeta": "C:/no/existe"})
         self.falla(400, "/api/file", b"<svg/>", **{"Content-Type": "image/svg+xml"})
         self.falla(400, "/api/docx-in", b"nada")
         self.falla(400, "/api/abrir", {"url": "file:///C:/Windows/notepad.exe"})
+
+
+class DosEquipos(unittest.TestCase):
+    """El mismo código en dos carpetas de datos, con una «nube» en medio."""
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(t.cleanup)
+        self.nube, self.avisos = Path(t.name, "nube"), []
+        self.nube.mkdir()
+        self.pc, self.port = (self.equipo(Path(t.name, n)) for n in ("pc", "portatil"))
+
+    def equipo(self, datos):
+        (datos / "archivos").mkdir(parents=True)
+        con = sqlite3.connect(datos / "partidas.db")
+        self.addCleanup(con.close)
+        con.execute(
+            "CREATE TABLE ent (c TEXT, coll TEXT, id TEXT, j TEXT, t REAL, PRIMARY KEY (c, coll, id))"
+        )
+        s = sincro.Sincro(con, threading.RLock(), datos, self.avisos.append)
+        s.nombre, s.carpeta = datos.name, str(self.nube)
+        return s
+
+    def pon(self, s, id_, valor, t):
+        j = None if valor is None else json.dumps({"id": id_, "v": valor})
+        with s.con:
+            s.con.execute("INSERT OR REPLACE INTO ent VALUES ('x','lore',?,?,?)", (id_, j, t))
+
+    def tiene(self, s):
+        q = "SELECT id, j FROM ent WHERE j IS NOT NULL ORDER BY id"
+        return {i: json.loads(j)["v"] for i, j in s.con.execute(q)}
+
+    def pasa(self, *equipos):
+        for s in equipos:
+            with mock.patch.object(sincro, "EQUIPO", s.nombre):
+                s.ciclo()
+            self.assertEqual(s.error, "")
+
+    def test_ida_y_vuelta(self):
+        self.pon(self.pc, "a", 1, 10)
+        self.pon(self.pc, "b", 1, 10)
+        (self.pc.datos / "archivos" / "foto.png").write_bytes(b"foto")
+        self.pasa(self.pc, self.port)
+        self.assertEqual(self.tiene(self.port), {"a": 1, "b": 1})
+        self.assertEqual((self.port.datos / "archivos" / "foto.png").read_bytes(), b"foto")
+        self.pon(self.port, "a", 2, 20)  # en la mesa se cambia uno, se borra otro y se crea un tercero
+        self.pon(self.port, "b", None, 20)
+        self.pon(self.port, "c", 3, 20)
+        self.pon(self.pc, "d", 4, 15)  # y en casa quedó algo sin pasar
+        self.pasa(self.port, self.pc, self.port)
+        self.assertEqual(self.tiene(self.pc), {"a": 2, "c": 3, "d": 4})
+        self.assertEqual(self.tiene(self.port), self.tiene(self.pc))
+        self.assertIn({"c": "x", "coll": "lore", "id": "b", "obj": None, "by": ""}, self.avisos)
+        self.assertTrue(list((self.pc.datos / "copias").glob("antes-de-sincronizar-*.db")))
+        antes = {f: f.stat().st_mtime_ns for f in self.nube.rglob("*.tlp")}
+        self.pasa(self.pc, self.port, self.pc)
+        self.assertEqual(antes, {f: f.stat().st_mtime_ns for f in self.nube.rglob("*.tlp")})  # sin eco
+
+    def test_archivo_roto_y_sin_carpeta(self):
+        self.pon(self.pc, "a", 1, 10)
+        self.pasa(self.pc)
+        (self.nube / sincro.NOMBRE / "a-medias.tlp").write_bytes(b"\x1f\x8bxx")
+        self.port.ciclo()
+        self.assertEqual(self.tiene(self.port), {"a": 1})
+        self.assertIn("a-medias", self.port.error)
+        self.port.carpeta += "-no"
+        self.port.ciclo()
+        self.assertEqual(self.port.error, "No se encuentra la carpeta")
+        self.assertEqual(self.tiene(self.port), {"a": 1})
 
 
 class Ventana(unittest.TestCase):
