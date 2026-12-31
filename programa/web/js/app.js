@@ -29,6 +29,7 @@ import * as hojas from './hojas.js';
 import * as criaturas from './criaturas.js';
 import * as comp from './compendio.js';
 import { portada } from './campanas.js';
+import { inicio } from './publicar.js';
 import { SIZES, TYPES } from './criaturas.js';
 
 const api = { addToFight: mesa.addToFight };
@@ -225,6 +226,7 @@ try {
   const last = localStorage.campana;
   if (last && get('campaigns', last) && location.hash.length > 2) await openCampaign(last);
   render();
+  inicio().catch(console.error);
 } catch (e) {
   root.replaceChildren(
     h('div.vacio', h('p', 'No se pudo abrir. Cierra la ventana del programa y vuelve a abrir Iniciar.bat.')),

@@ -1,43 +1,37 @@
 """Tras la Pantalla: servidor local. Solo biblioteca estándar de Python 3.9+."""
 
-import hashlib, io, json, mimetypes, os, queue, re, shutil, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid, webbrowser, zipfile
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hashlib, io, json, os, re, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid, webbrowser, zipfile
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-import nivel20, oficina
+import copias, nivel20, oficina
+from jugadores import Mesa
+from red import Base
 from sincro import Sincro
 
 WEB = Path(__file__).resolve().parent / "web"
 ROOT = WEB.parent.parent
 DATA = Path(os.environ.get("TLP_DATOS", ROOT / "datos"))
 FILES = DATA / "archivos"
+COPIAS = DATA / "copias"
 PORT = int(os.environ.get("TLP_PUERTO", 5320))
 URL = f"http://127.0.0.1:{PORT}/"
 MAX_BODY = 80 * 1024 * 1024
 ID = re.compile(r"^[\w-]{1,64}$")
 IMG = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
-mimetypes.add_type("text/javascript", ".js")
-mimetypes.add_type("font/woff2", ".woff2")
 
 lock = threading.RLock()
 clients = set()
+mesa = Mesa(WEB, FILES, PORT + 1)
 
 
 def connect():
     FILES.mkdir(parents=True, exist_ok=True)
     path = DATA / "partidas.db"
-    if path.exists():  # una copia por día, las diez últimas
-        copies = DATA / "copias"
-        copies.mkdir(exist_ok=True)
-        today = copies / time.strftime("partidas-%Y-%m-%d.db")
-        if not today.exists():
-            src, dst = sqlite3.connect(path), sqlite3.connect(today)
-            src.backup(dst)
-            src.close()
-            dst.close()
-            for old in sorted(copies.glob("partidas-*.db"))[:-10]:
-                old.unlink()
+    old = path.exists()
     con = sqlite3.connect(path, check_same_thread=False)
+    if old:  # una copia por día
+        copias.guardar(con, COPIAS, "partidas", "%Y-%m-%d")
     con.execute(
         "CREATE TABLE IF NOT EXISTS ent (c TEXT, coll TEXT, id TEXT, j TEXT, t REAL, PRIMARY KEY (c, coll, id))"
     )
@@ -216,25 +210,7 @@ def add_campaign(camp, data):
     return camp
 
 
-class Handler(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
-
-    def log_message(self, *a):
-        pass
-
-    def reply(self, body=b"", code=200, ctype="application/json; charset=utf-8", **headers):
-        if not isinstance(body, bytes):
-            body = json.dumps(body, ensure_ascii=False).encode()
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        for k, v in headers.items():
-            self.send_header(k.replace("_", "-"), v)
-        self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(body)
-
+class Handler(Base):
     def guard(self):
         """Nadie de fuera: ni otra web abierta en el navegador ni un dominio que apunte aquí."""
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
@@ -272,9 +248,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def get(self, path):
         if path == "/api/events":
-            return self.events()
+            return self.emitir(clients)
         if path == "/api/sincro":
             return self.reply(sincro.estado())
+        if path == "/api/jugadores":
+            return self.reply(mesa.estado())
+        if path == "/api/copias":
+            return self.reply(copias.lista(COPIAS))
         if path.startswith("/api/all/"):
             return self.reply(load(path[9:]))
         if path.startswith("/api/export/"):
@@ -290,39 +270,8 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/archivos/")
             else (WEB, {"/": "index.html", "/jugadores": "jugadores.html"}.get(path, path[1:]))
         )
-        f = (base / rel).resolve()
-        if base.resolve() not in f.parents or not f.is_file():
-            return self.reply({"error": "No existe"}, 404)
-        cache = "max-age=31536000, immutable" if base is FILES or f.suffix == ".woff2" else "no-cache"
-        self.reply(
-            f.read_bytes(),
-            ctype=(mimetypes.guess_type(f.name)[0] or "application/octet-stream")
-            + ("; charset=utf-8" if f.suffix in (".html", ".js", ".css", ".json") else ""),
-            Cache_Control=cache,
-        )
-
-    def events(self):
-        q = queue.Queue()
-        clients.add(q)
-        self.close_connection = True
-        try:
-            self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream")
-            self.send_header("Cache-Control", "no-cache")
-            self.end_headers()
-            self.wfile.write(b": hola\n\n")
-            self.wfile.flush()
-            while True:
-                try:
-                    msg = "data: " + q.get(timeout=2) + "\n\n"
-                except queue.Empty:
-                    msg = ": sigo aqui\n\n"
-                self.wfile.write(msg.encode())
-                self.wfile.flush()
-        except OSError:
-            pass
-        finally:
-            clients.discard(q)
+        fijo = base is FILES or path.endswith(".woff2")
+        self.archivo(base, rel, Cache_Control="max-age=31536000, immutable" if fijo else "no-cache")
 
     def entity(self, path):
         parts = path.split("/")
@@ -364,6 +313,21 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sincro":
             sincro.elegir(str(js().get("carpeta", "")).strip())
             return self.reply(sincro.estado())
+        if path == "/api/jugadores":
+            c = js().get("c")
+            mesa.abrir(str(c)) if c else mesa.cerrar()
+            return self.reply(mesa.estado())
+        if path == "/api/jugadores/fondo":
+            return self.reply({"url": mesa.fondo(raw)})
+        if path == "/api/jugadores/vista":
+            d = js()
+            mesa.publicar(d["c"], d["vista"])
+            return self.reply({"ok": True})
+        if path == "/api/copias":
+            d = js()
+            for c, coll, id_, j in copias.restaurar(db, lock, COPIAS, str(d["archivo"]), str(d["id"])):
+                broadcast({"c": c, "coll": coll, "id": id_, "obj": j and json.loads(j), "by": ""})
+            return self.reply({"ok": True})
         if path == "/api/file":
             return self.reply({"url": save_file(raw, self.headers.get("Content-Type"))})
         if path == "/api/nivel20":

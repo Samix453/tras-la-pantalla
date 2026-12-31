@@ -42,6 +42,7 @@ import {
 import { entries, fight, join, state, applyHp, condMenu, saveEntry, newFight } from './mesa.js';
 import { allCreatures, creature, statblock } from './criaturas.js';
 import { sheet, hpEdit } from './personajes.js';
+import { compartiendo, enlaceDialog } from './publicar.js';
 
 const views = {};
 let tool = 'mover',
@@ -1208,14 +1209,24 @@ export function view(root, id) {
     wake();
   };
   function playersMenu(b) {
-    const s = get('shared', 'shared') || {};
+    const s = get('shared', 'shared') || {},
+      primero = () => !s.map && !s.img && !s.black && share({ map: m.id, view: null, auto: false });
     menu(b, [
       {
         label: 'Abrir su pantalla',
         icon: 'pantalla',
         run: () => {
-          if (!s.map && !s.img && !s.black) share({ map: m.id, view: null, auto: false });
+          primero();
           window.open('/jugadores#' + S.c, 'jugadores', 'width=1100,height=750');
+        },
+      },
+      {
+        label: 'Enlace para móviles',
+        icon: 'enlace',
+        on: compartiendo(),
+        run: () => {
+          primero();
+          enlaceDialog();
         },
       },
       null,

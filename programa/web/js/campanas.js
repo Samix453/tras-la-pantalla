@@ -25,6 +25,7 @@ import {
 import { valdehueso } from './aventura.js';
 import { themeDialog } from './temas.js';
 import { sincroDialog } from './sincro.js';
+import { copiasDialog } from './copias.js';
 
 const KINDS = ['Campaña', 'One-shot', 'Historia'];
 export async function enter(id) {
@@ -166,6 +167,7 @@ export function portada(root) {
           btn('Aventura lista para jugar', () => make(valdehueso())),
           btn('Importar', imp),
           btn('Sincronizar', sincroDialog),
+          btn('Copias', copiasDialog),
           btn('Aspecto', themeDialog),
         ),
       ),

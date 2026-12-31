@@ -2,7 +2,9 @@
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-export const uid = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+// sin randomUUID: no existe en los móviles que entran por http
+export const uid = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
 export const norm = (s) =>
   String(s ?? '')
     .normalize('NFD')

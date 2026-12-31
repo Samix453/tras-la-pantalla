@@ -70,10 +70,12 @@ async function flush(key) {
     p.t = setTimeout(() => flush(key), 2000);
   }
 }
+const avisar = () => dispatchEvent(new Event('datos')); // algo ha cambiado, aquí o en otra ventana
 const queue = (coll, id, obj, wait) => {
   const key = `${LIB.has(coll) ? '_' : S.c}/${coll}/${id}`;
   clearTimeout(pending.get(key)?.t);
   pending.set(key, { obj, t: setTimeout(() => flush(key), wait) });
+  avisar();
 };
 addEventListener('beforeunload', (e) => {
   if (pending.size) {
@@ -149,6 +151,7 @@ async function catchUp() {
   S.lib = lib;
   S.data = data;
   dispatchEvent(new Event('hashchange'));
+  avisar();
 }
 function listen() {
   const es = new EventSource('/api/events');
@@ -166,6 +169,7 @@ function listen() {
     if (m.obj) i < 0 ? l.push(m.obj) : into(l[i], m.obj);
     else if (i >= 0) l.splice(i, 1);
     emit(m.coll, m.id, true);
+    avisar();
   };
 }
 export async function boot() {
@@ -182,4 +186,5 @@ export async function openCampaign(id) {
   $$('#avisos .aviso').forEach((t) => $('button', t) && t.remove()); // sus «Deshacer» son de la otra partida
   S.data = await api('all/' + id, { method: 'GET' });
   S.c = id;
+  avisar();
 }

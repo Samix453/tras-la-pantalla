@@ -4,8 +4,10 @@ Cada equipo escribe solo su archivo, con todo lo que tiene, y lee los de los dem
 queda la versión más reciente; los borrados también viajan (filas con j vacío).
 """
 
-import gzip, json, os, platform, re, sqlite3, sys, threading, time, winreg
+import gzip, json, os, platform, re, sys, threading, time, winreg
 from pathlib import Path
+
+import copias
 
 NOMBRE = "Tras la Pantalla"
 EQUIPO = re.sub(r"[^\w-]", "-", platform.node()) or "equipo"
@@ -139,7 +141,8 @@ class Sincro:
             if not nuevas:
                 return
             if hay and not self.copiado:  # por si en los dos equipos se cambió lo mismo
-                self.copiar()
+                copias.guardar(self.con, self.datos / "copias", "antes-de-sincronizar")
+                self.copiado = True
             with self.con:
                 self.con.executemany(
                     "INSERT INTO ent VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET j=excluded.j, t=excluded.t",
@@ -147,13 +150,3 @@ class Sincro:
                 )
             for c, coll, id_, j, _ in nuevas:
                 self.avisar({"c": c, "coll": coll, "id": id_, "obj": j and json.loads(j), "by": ""})
-
-    def copiar(self):
-        copias = self.datos / "copias"
-        copias.mkdir(exist_ok=True)
-        dst = sqlite3.connect(copias / time.strftime("antes-de-sincronizar-%Y-%m-%d-%H%M%S.db"))
-        self.con.backup(dst)
-        dst.close()
-        for vieja in sorted(copias.glob("antes-de-sincronizar-*.db"))[:-10]:
-            vieja.unlink()
-        self.copiado = True

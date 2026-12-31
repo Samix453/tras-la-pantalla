@@ -40,6 +40,11 @@ const hash = (x, y) => {
 export const at = (s, m, x, y) => (x < 0 || y < 0 || x >= m.w || y >= m.h ? null : s?.[y * m.w + x]);
 export const meters = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 1.5;
 
+/** La niebla tapa el centro de la ficha. */
+export const oculta = (m, t) =>
+  !!m.fog && at(m.seen, m, Math.floor(t.x + t.s / 2), Math.floor(t.y + t.s / 2)) !== '1';
+export const olvidar = (src) => delete imgs[src];
+
 /** tokens: [{x, y, s, name, img, color, hp, max, foe, on, hidden, conds}] ya resueltos. */
 export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghost }) {
   const dpr = devicePixelRatio || 1,
@@ -184,7 +189,7 @@ export function paint(g, m, { W, H, cam, tokens, player, css, extra, ready, ghos
     }
     g.stroke();
   }
-  const fogged = (t) => m.fog && at(m.seen, m, Math.floor(t.x + t.s / 2), Math.floor(t.y + t.s / 2)) !== '1';
+  const fogged = (t) => oculta(m, t);
   if (player)
     for (const t of tokens) if (!t.hidden && (t.pc || !fogged(t))) token(g, t, z, css, player, ready);
   g.restore();

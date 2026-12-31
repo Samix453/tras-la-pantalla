@@ -111,6 +111,11 @@
   .portada { align-items: center; padding-inline: 5vw }
   .portada::after { background: color-mix(in srgb,var(--fondo) 70%,transparent) }
 }
+@media (max-height: 820px) {
+  .portada { gap: .6rem; padding-block: 1.5rem }
+  .portada .par { gap: 0 }
+  .portada .par .btn { min-height: 2em; padding-block: .15em }
+}
 @media (max-height: 640px) {
   .portada { gap: .4rem; padding-block: 1rem }
   .portada > header { font-size: 2.4rem; margin-bottom: .5rem }

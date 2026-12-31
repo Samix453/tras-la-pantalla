@@ -7,7 +7,7 @@ from unittest import mock
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "programa"))
-import nivel20, oficina, sincro, ventana  # noqa: E402
+import copias, nivel20, oficina, sincro, ventana  # noqa: E402
 
 FICHA = """<html><head><meta content='Nara - Personaje para D&amp;D 5' property='og:title'><meta content='https://nivel20.com/images/x.png' property='og:image'></head><body>
 <h1>Nara</h1><p>Elfa</p><p>Maga 3</p><p>Nivel 3</p>
@@ -94,7 +94,7 @@ class Servidor(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.p = subprocess.Popen(
             [sys.executable, str(RAIZ / "programa" / "server.py")],
-            env={**os.environ, "TLP_DATOS": cls.tmp.name, "TLP_PUERTO": "5399"},
+            env={**os.environ, "TLP_DATOS": cls.tmp.name, "TLP_PUERTO": "5399", "TLP_RED": "127.0.0.1"},
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -148,6 +148,51 @@ class Servidor(unittest.TestCase):
         self.falla(404, "/../server.py")
         self.falla(404, "/archivos/..%2fpartidas.db")
 
+    def test_enlace_de_jugadores(self):
+        def ve(path, **h):
+            r = urllib.request.Request("http://127.0.0.1:5400" + path, headers=h)
+            with urllib.request.urlopen(r, timeout=5) as f:
+                return f.readline() + f.readline() + f.readline() if path.endswith("eventos") else f.read()
+
+        def no_ve(*paths):
+            for p in paths:
+                with self.subTest(p), self.assertRaises(urllib.error.HTTPError) as e:
+                    ve(p)
+                self.assertEqual(e.exception.code, 404)
+                e.exception.close()
+
+        with self.assertRaises(OSError):  # hasta que no se comparte, ni existe
+            ve("/")
+        self.falla(400, "/api/jugadores/vista", {"c": "x", "vista": {}})
+        png = {"Content-Type": "image/png"}
+        a, b = (json.loads(self.pide("/api/file", d, **png))["url"] for d in (b"visible", b"secreta"))
+        k = "/" + json.loads(self.pide("/api/jugadores", {"c": "x"}))["enlace"].rsplit("/", 1)[1]
+        self.assertRegex(k, "^/[a-z2-9]{10}$")
+        fondo = json.loads(self.pide("/api/jugadores/fondo", b"\xff\xd8mapa"))["url"]
+        self.falla(400, "/api/jugadores/fondo", b"<svg/>")
+        self.falla(400, "/api/jugadores/vista", {"c": "otra", "vista": {}})
+        self.pide("/api/jugadores/vista", {"c": "x", "vista": {"img": a, "m": {"img": fondo}}})
+        self.assertIn(b"jugadores.js", ve(k + "/"))
+        self.assertIn(f'"{k}{a}"'.encode(), ve(k + "/eventos"))
+        self.assertEqual(ve(k + a), b"visible")
+        self.assertEqual(ve(k + fondo), b"\xff\xd8mapa")
+        self.assertIn(b"paint", ve("/js/jugadores.js"))
+        no_ve("/", "/abc/", "/abc/eventos", a, k + b, b, "/api/all/_", k + "/api/all/_", "/api/copias")
+        no_ve(
+            "/js/mesa.js",
+            "/js/aventura.js",
+            "/data/srd.json",
+            "/index.html",
+            k + "/archivos/..%2fpartidas.db",
+        )
+        no_ve("/js/..%2f..%2fserver.py", "/css/..%2f..%2fserver.py", "/%C3%B1/")
+        self.pide("/api/jugadores", {"c": None})
+        with self.assertRaises(OSError):
+            ve(k + "/")
+        otra = json.loads(self.pide("/api/jugadores", {"c": "x"}))["enlace"]
+        self.assertNotIn(k, otra)  # el enlace viejo no vuelve a valer
+        self.pide("/api/jugadores", {"c": None})
+
     def test_entradas_malas(self):
         self.falla(400, "/api/e/x/enc/a", {"id": "otro"}, "PUT")
         self.falla(400, "/api/nivel20", {"url": "https://malo.example/characters/1"})
@@ -186,7 +231,7 @@ class DosEquipos(unittest.TestCase):
             s.con.execute("INSERT OR REPLACE INTO ent VALUES ('x','lore',?,?,?)", (id_, j, t))
 
     def tiene(self, s):
-        q = "SELECT id, j FROM ent WHERE j IS NOT NULL ORDER BY id"
+        q = "SELECT id, j FROM ent WHERE c='x' AND j IS NOT NULL ORDER BY id"
         return {i: json.loads(j)["v"] for i, j in s.con.execute(q)}
 
     def pasa(self, *equipos):
@@ -214,6 +259,44 @@ class DosEquipos(unittest.TestCase):
         antes = {f: f.stat().st_mtime_ns for f in self.nube.rglob("*.tlp")}
         self.pasa(self.pc, self.port, self.pc)
         self.assertEqual(antes, {f: f.stat().st_mtime_ns for f in self.nube.rglob("*.tlp")})  # sin eco
+
+    def test_volver_a_una_copia(self):
+        carpeta = self.pc.datos / "copias"
+        with self.pc.con:
+            self.pc.con.executemany(
+                "INSERT INTO ent VALUES ('_',?,?,?,10)",
+                [
+                    ("campaigns", "x", '{"id": "x", "name": "Peña"}'),
+                    ("creatures", "ogro1", '{"id": "ogro1"}'),
+                    ("creatures", "otra1", '{"id": "otra1"}'),
+                ],
+            )
+        self.pon(self.pc, "a", "ogro1", 10)
+        self.pon(self.pc, "b", 1, 10)
+        copias.guardar(self.pc.con, carpeta, "partidas", "%Y-%m-%d")
+        self.pasa(self.pc, self.port)
+        futuro = time.time() + 9999  # reloj adelantado: la copia tiene que ganar igual
+        self.pon(self.pc, "a", "otro", futuro)
+        self.pon(self.pc, "b", None, 20)
+        self.pon(self.pc, "nuevo", 1, 20)
+        with self.pc.con:  # partida y criaturas borradas
+            self.pc.con.execute("UPDATE ent SET j=NULL, t=20 WHERE c='_'")
+        self.pasa(self.pc, self.port)
+        self.assertEqual(self.tiene(self.port), {"a": "otro", "nuevo": 1})
+        copia = next(x for x in copias.lista(carpeta) if x["motivo"] == "partidas")
+        self.assertEqual(copia["partidas"], [{"id": "x", "name": "Peña"}])
+        args = (self.pc.con, self.pc.lock, carpeta, copia["archivo"], "x")
+        self.assertEqual(len(copias.restaurar(*args)), 5)  # a, b, nuevo, la partida y el ogro que usa
+        self.assertEqual(copias.restaurar(*args), [])
+        self.pasa(self.pc, self.port)
+        for s in (self.pc, self.port):
+            self.assertEqual(self.tiene(s), {"a": "ogro1", "b": 1})
+            q = "SELECT id FROM ent WHERE c='_' AND j IS NOT NULL ORDER BY id"
+            self.assertEqual([i for (i,) in s.con.execute(q)], ["ogro1", "x"])
+        self.assertTrue(list(carpeta.glob("antes-de-volver-atrás-*.db")))
+        for malo in ("../partidas.db", "no-existe.db"):
+            with self.assertRaises(ValueError):
+                copias.restaurar(self.pc.con, self.pc.lock, carpeta, malo, "x")
 
     def test_archivo_roto_y_sin_carpeta(self):
         self.pon(self.pc, "a", 1, 10)

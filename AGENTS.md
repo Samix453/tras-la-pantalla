@@ -23,7 +23,7 @@ App de escritorio para dirigir D&D 5e. Un servidor local en Python (solo bibliot
 
 | Pantalla | JavaScript | CSS |
 | --- | --- | --- |
-| Portada | `campanas.js`, `aventura.js` (la de ejemplo), `sincro.js` (ventana de sincronizar) | `portada.css` |
+| Portada | `campanas.js`, `aventura.js` (la de ejemplo), `sincro.js` y `copias.js` (sus ventanas) | `portada.css` |
 | Mesa | `mesa.js` | `mesa.css` |
 | Mapa | `mapa.js` (manejo), `lamina.js` (dibujo), `objetos.js` (casas, muebles y árboles) | `mapa-conexiones.css` |
 | Personajes | `personajes.js` | `ficha.css` |
@@ -33,7 +33,7 @@ App de escritorio para dirigir D&D 5e. Un servidor local en Python (solo bibliot
 | Bestiario | `criaturas.js` | `ficha.css` |
 | Arsenal, Conjuros, Reglas, Azar | `compendio.js`; textos en `reglas.js` y `azar.js` | `consulta.css` |
 | Dados | `dados.js` | `dados.css` |
-| Ventana de los jugadores | `jugadores.js`, `../jugadores.html` | `jugadores.css` |
+| Ventana y enlace de los jugadores | `vista.js` (qué ven), `jugadores.js` (cómo se ve), `publicar.js` (el enlace), `../jugadores.html` | `jugadores.css` |
 
 Para añadir un mueble o un tejado: una línea en `OBJETOS` (medidas y colores), su dibujo en `PINTA` y su sitio en `PRESETS`, todo en `objetos.js`.
 
@@ -43,7 +43,7 @@ Las pantallas importan de `js/nucleo.js`, que reúne `js/nucleo/`: `basico` (cre
 
 ### Python (`programa/`)
 
-`ventana.py` abre la app y la apaga al cerrar · `server.py` guarda y sirve · `sincro.py` pasa las partidas entre equipos por una carpeta en la nube · `nivel20.py` lee fichas · `oficina.py` lee y escribe Word y Excel · `acceso.py` crea el icono del escritorio.
+`ventana.py` abre la app y la apaga al cerrar · `server.py` guarda y sirve · `jugadores.py` sirve el enlace de los jugadores, en el puerto siguiente · `red.py` tiene lo común a los dos · `sincro.py` pasa las partidas entre equipos por una carpeta en la nube · `copias.py` guarda copias y vuelve a ellas · `nivel20.py` lee fichas · `oficina.py` lee y escribe Word y Excel · `acceso.py` crea el icono del escritorio.
 
 ## Reglas de diseño
 
@@ -51,18 +51,18 @@ Las pantallas importan de `js/nucleo.js`, que reúne `js/nucleo/`: `basico` (cre
 2. **Texto mínimo**: ni explicaciones ni subtítulos. Un botón de icono lleva su nombre en `title` (usa `ib()`).
 3. Colores siempre con variables: `--fondo --panel --panel2 --raya --tinta --tinta2 --viva --mal`. `--viva` es lo que se toca y la vida; `--mal`, el daño y el peligro. Letras: `--titulo` y `--texto`.
 4. En pantallas anchas el contenido va centrado. Mira 1920 y 1280 de ancho.
-5. Lo que no deben ver los jugadores (niebla, fichas ocultas) se tapa al dibujar con `player: true` (`lamina.js`) y se quita de los turnos en `jugadores.js`. Si añades algo a esa ventana, compruébalo con una ficha oculta.
+5. Lo que no deben ver los jugadores (niebla, fichas ocultas) se quita en `vista.js`; el mapa sale hacia el enlace como una imagen ya recortada por la niebla (`publicar.js`). Todo dato nuevo para los jugadores pasa por `vista.js`, y se añade a su prueba en `pruebas.html`. Al servidor del enlace (`jugadores.py`) no se le da acceso a la base de datos.
 
 ## Probar
 
 Con datos aparte, para no tocar las partidas de verdad (PowerShell):
 
 ```powershell
-$env:TLP_DATOS="$env:TEMP\tlp"; $env:TLP_PUERTO=5321; python programa/server.py
+$env:TLP_DATOS="$env:TEMP\tlp"; $env:TLP_PUERTO=5330; $env:TLP_RED="127.0.0.1"; python programa/server.py
 ```
 
 - Python: `python -m unittest discover tests`
-- JavaScript: abre `http://127.0.0.1:5321/pruebas.html`; debe decir «Todo bien».
+- JavaScript: abre `http://127.0.0.1:5330/pruebas.html`; debe decir «Todo bien».
 
 Formato, si tienes las herramientas: `prettier --write programa/web` y `ruff format --line-length 110`.
 

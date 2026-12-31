@@ -5,7 +5,9 @@
   import { evaluate, toNum, shift, moveRefs, renameTab, toExcel, isErr } from '/js/formulas.js';
   import { difficulty } from '/js/reglas.js';
   import { hurt } from '/js/personajes.js';
-  import { clean } from '/js/nucleo.js';
+  import { clean, S } from '/js/nucleo.js';
+  import { vista } from '/js/vista.js';
+  import { dibujar } from '/js/publicar.js';
   import { PRESETS, OBJETOS, montar, conContenido, recolocar, pintar } from '/js/objetos.js';
   const out = [];
   let bad = 0;
@@ -161,6 +163,83 @@
     );
     eq('pared entera se estira', recolocar({ k: 'pared', x: 0.25, y: 5, w: 11.5, h: 0.25 }, A, B).w, 23.5);
     eq('el mueble no crece', recolocar({ k: 'cama', x: 1, y: 1, w: 2, h: 2 }, A, B).w, 2);
+  }
+  {
+    // casilla (0,0) a la vista y el resto bajo la niebla
+    const mapa = {
+      id: 'm',
+      name: 'SECRETO mapa',
+      w: 4,
+      h: 4,
+      fog: true,
+      seen: '1' + '0'.repeat(15),
+      cells: 'l'.repeat(16),
+      props: [{ id: 'o', k: 'cama', x: 2, y: 2, w: 2, h: 2 }],
+      draws: [{ k: 'texto', c: '#fff', t: 'SECRETO', p: [{ x: 1.2, y: 2.5 }] }],
+      tokens: [
+        { pc: 'nara', x: 3, y: 3 },
+        { cs: 'orco', enc: 'e', x: 0, y: 0 },
+        { cs: 'tapado', enc: 'e', x: 2, y: 2 },
+        { cs: 'oculto', enc: 'e', x: 0, y: 0 },
+        { name: 'SECRETO suelto', x: 0, y: 0, hidden: true },
+      ],
+    };
+    const cs = (id, name, p) => ({
+      id,
+      name,
+      hp: 13,
+      max: 77,
+      ac: 18,
+      conds: [],
+      notes: 'SECRETO',
+      init: 5,
+      ...p,
+    });
+    S.data = {
+      maps: [mapa],
+      chars: [{ id: 'nara', name: 'Nara', hpMax: 17, notes: 'SECRETO', init: 1 }],
+      enc: [
+        {
+          id: 'e',
+          name: 'SECRETO combate',
+          round: 1,
+          turn: 'orco',
+          ini: { nara: 9 },
+          cs: [cs('orco', 'Orco'), cs('tapado', 'SECRETO 2'), cs('oculto', 'SECRETO 3', { hidden: true })],
+        },
+      ],
+      state: [{ id: 'mesa', enc: 'e', notes: 'SECRETO' }],
+      shared: [{ id: 'shared', map: 'm' }],
+      lore: [{ id: 'l', name: 'SECRETO', body: 'SECRETO' }],
+    };
+    const v = vista(),
+      sale = JSON.stringify({ ...v, m: null });
+    eq(
+      'salen Nara y el orco',
+      v.tokens.map((t) => t.name),
+      ['Nara', 'Orco'],
+    );
+    eq('ningún secreto sale', /SECRETO|77|18|13/.test(sale.replace(/"tema":\{.*?\}/, '')), false);
+    const cv = dibujar(mapa, () => {}),
+      px = cv.width / 4,
+      g = cv.getContext('2d'),
+      tinta = [9, 24, 25, 255];
+    let asoma = 0;
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) {
+        if (!x && !y) continue;
+        const d = g.getImageData(x * px, y * px, px, px).data;
+        for (let i = 0; i < d.length; i++) asoma += d[i] !== tinta[i % 4];
+      }
+    eq('nada asoma bajo la niebla', asoma, 0);
+    eq(
+      'lo descubierto sí se ve',
+      [...g.getImageData(px / 2, px / 2, 1, 1).data].join() !== tinta.join(),
+      true,
+    );
+    S.data.shared[0].img = '/archivos/a.png';
+    eq('con una imagen, el mapa no sale', [vista().m, vista().tokens], [null, []]);
+    S.data = {};
   }
   document.title = bad ? `${bad} MAL` : 'Todo bien';
   document.querySelector('#r').textContent = document.title + '\n\n' + out.join('\n');

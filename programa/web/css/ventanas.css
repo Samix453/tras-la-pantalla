@@ -221,3 +221,7 @@ legend {
 }
 .sincro p { overflow-wrap: anywhere }
 .sincro .malo { color: var(--mal) }
+.copias { display: grid; gap: .35rem }
+.copias dt small { margin-left: .6em; color: var(--tinta2) }
+.copias dd { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .7rem }
+.enlace { font-size: 1.3rem; text-align: center; overflow-wrap: anywhere; user-select: all }

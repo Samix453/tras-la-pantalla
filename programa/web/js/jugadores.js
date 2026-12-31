@@ -1,8 +1,7 @@
 // Pantalla para los jugadores: solo mapa revelado, imágenes, turnos y tiradas que el máster enseñe.
-import { S, h, boot, openCampaign, onChange, get } from './nucleo.js';
-import { paint } from './lamina.js';
-import { resolve } from './mapa.js';
-import { fight, entries } from './mesa.js';
+// Es la misma página en la ventana de este equipo y en el enlace: solo cambia de dónde llega la vista.
+import { h, boot, openCampaign, onChange } from './nucleo.js';
+import { paint, image, olvidar } from './lamina.js';
 import { apply } from './temas.js';
 
 const cv = document.querySelector('canvas'),
@@ -16,7 +15,8 @@ let W,
   raf = 0,
   ping = null,
   last = {},
-  timer;
+  timer,
+  s = { tokens: [], turnos: [] }; // lo que hay que enseñar: vista.js
 const wake = () => {
   raf ||= requestAnimationFrame(draw);
 };
@@ -44,30 +44,24 @@ function frame(m, tokens) {
 }
 function draw() {
   raf = 0;
-  const s = get('shared', 'shared') || {},
-    m = !s.img && get('maps', s.map);
+  const m = s.m;
   pic.hidden = !s.img;
   if (s.img && pic.getAttribute('src') !== s.img) pic.src = s.img;
   pic.classList.toggle('espera', s.img === '/horizonte.png');
-  const e = fight(),
-    visible = s.order && e?.round
-      ? entries(e).filter(x => !x.m?.hidden && (x.pc || x.vit.hp > 0))
-      : [];
-  const key = JSON.stringify(visible.map(x => [x.name, x.id === e.turn, !x.pc && x.vit.hp <= x.max / 2]));
+  const key = JSON.stringify(s.turnos);
   if (key !== last.order) {
     last.order = key;
-    order.hidden = !visible.length;
-    order.replaceChildren(...visible.map(x =>
-      h('li', { class: x.id === e.turn ? 'turno' : '' }, x.name,
-        !x.pc && x.vit.hp <= x.max / 2 && h('small', 'malherido')),
-    ));
+    order.hidden = !s.turnos.length;
+    order.replaceChildren(
+      ...s.turnos.map((x) => h('li', { class: x.on ? 'turno' : '' }, x.name, x.herido && h('small', 'malherido'))),
+    );
     order.querySelector('.turno')?.scrollIntoView({ block: 'nearest' });
   }
   if (s.black && !s.img && !m && last.roll === s.roll?.id && !last.black) dice.hidden = true;
   last.black = s.black;
   cv.hidden = !m;
   if (m) {
-    const tokens = resolve(m),
+    const tokens = s.tokens,
       v = s.view || (s.auto ? frame(m, tokens) : { x: m.w / 2, y: m.h / 2, w: m.w, h: m.h }),
       width = W - (order.hidden ? 0 : Math.min(W * .4, order.offsetWidth + 32)),
       z = Math.min(width / v.w, H / v.h);
@@ -128,19 +122,45 @@ const size = () => {
   css = getComputedStyle(document.body);
   wake();
 };
-document.querySelector('#completa').onclick = () =>
-  document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-await boot();
-await openCampaign(location.hash.slice(1));
-apply();
-size();
-document.fonts.ready.then(wake);
-addEventListener('resize', size);
-addEventListener('hashchange', (e) => (e.newURL ? location.reload() : wake())); // sin newURL: aviso interno de datos puestos al día
-onChange((c) => {
-  if (c === 'settings') {
-    apply();
+const poner = (v) => {
+  const tema = JSON.stringify(v.tema);
+  s = v;
+  if (tema && tema !== last.tema) {
+    last.tema = tema;
+    apply(v.tema);
     size();
   }
   wake();
-});
+};
+const completa = document.querySelector('#completa');
+completa.hidden = !document.fullscreenEnabled; // en iPhone no se puede
+completa.onclick = () =>
+  document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+size();
+document.fonts.ready.then(wake);
+addEventListener('resize', size);
+if (location.pathname === '/jugadores') {
+  const { vista } = await import('./vista.js'),
+    leer = () => poner(vista());
+  await boot();
+  await openCampaign(location.hash.slice(1));
+  leer();
+  addEventListener('hashchange', (e) => (e.newURL ? location.reload() : leer())); // sin newURL: aviso interno de datos puestos al día
+  onChange(leer);
+} else {
+  let n = 0;
+  new EventSource('eventos').onmessage = (e) => {
+    const v = JSON.parse(e.data),
+      yo = ++n,
+      viejo = s.m?.img,
+      nuevo = v.m?.img;
+    const listo = () => {
+      if (yo !== n) return;
+      poner(v);
+      if (viejo && viejo !== nuevo) olvidar(viejo); // en una partida larga llenarían el móvil
+    };
+    if (!nuevo || nuevo === viejo) return listo();
+    olvidar(nuevo); // por si se cortó a medias
+    image(nuevo, listo); // hasta que carga se queda lo anterior, sin parpadeo
+  };
+}
