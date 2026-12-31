@@ -214,17 +214,6 @@ export function view(root, id) {
   const wake = () => {
     raf ||= requestAnimationFrame(draw);
   };
-  const cartel = (z, t, x, y) => {
-    const f = 17 / z;
-    g.font = `700 ${f}px ${css.fontFamily}`;
-    const w = g.measureText(t).width + f * 0.7;
-    g.fillStyle = css.getPropertyValue('--panel');
-    g.fillRect(x + f * 0.8, y - f * 1.7, w, f * 1.5);
-    g.fillStyle = css.getPropertyValue('--tinta');
-    g.textAlign = 'left';
-    g.textBaseline = 'middle';
-    g.fillText(t, x + f * 1.15, y - f * 0.92);
-  };
   const metros = (n) => String(Math.round(n * 15) / 10).replace('.', ',');
   const draw = () => {
     raf = 0;
@@ -267,7 +256,7 @@ export function view(root, id) {
             g.fillRect(x - k, y - k, 2 * k, 2 * k);
             g.strokeRect(x - k, y - k, 2 * k, 2 * k);
           }
-          if (drag?.asa) cartel(z, `${metros(o.w)} × ${metros(o.h)} m`, o.x + o.w, o.y);
+          if (drag?.asa) cartel(g, css, z, `${metros(o.w)} × ${metros(o.h)} m`, o.x + o.w, o.y);
         }
         if (['pintar', 'niebla'].includes(tool) && moveAt && !drag?.pan) {
           const o = Math.floor(brush / 2);
@@ -294,7 +283,7 @@ export function view(root, id) {
             g.stroke();
           }
           if (d) {
-            cartel(z, String(d).replace('.', ',') + ' m', L.b.x, L.b.y);
+            cartel(g, css, z, String(d).replace('.', ',') + ' m', L.b.x, L.b.y);
           }
         }
         if (ping) {

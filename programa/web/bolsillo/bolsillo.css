@@ -1,0 +1,49 @@
+.bolsillo {
+  height: 100dvh;
+  max-width: 44rem;
+  margin: auto;
+  padding: max(0.7rem, env(safe-area-inset-top)) 0.9rem env(safe-area-inset-bottom);
+  display: grid;
+  grid-template: auto minmax(8rem, 1fr) auto / minmax(0, 1fr);
+  gap: 0.7rem;
+}
+.bolsillo > header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+}
+.bolsillo > header select {
+  flex: 1;
+}
+.bolsillo > header small {
+  margin-right: auto;
+}
+.bolsillo .malo {
+  color: var(--mal);
+}
+.bolsillo > textarea {
+  resize: none;
+  max-height: none;
+  height: 100%;
+  field-sizing: fixed;
+  padding: 0.7rem 0.8rem;
+  font-size: 1.1rem;
+}
+.bolsillo > ul {
+  list-style: none;
+  padding: 0;
+  max-height: 34dvh;
+  overflow-y: auto;
+}
+.bolsillo > ul:empty {
+  display: none;
+}
+.bolsillo > ul button {
+  width: 100%;
+  min-height: 2.7rem;
+  border-top: 1px solid var(--raya);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

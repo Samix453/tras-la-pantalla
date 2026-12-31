@@ -1,6 +1,6 @@
 """python -m unittest discover tests"""
 
-import io, json, os, sqlite3, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.request, zipfile
+import io, json, os, re, sqlite3, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.parse, urllib.request, zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -173,6 +173,15 @@ class Servidor(unittest.TestCase):
         self.falla(400, "/api/jugadores/vista", {"c": "otra", "vista": {}})
         self.pide("/api/jugadores/vista", {"c": "x", "vista": {"img": a, "m": {"img": fondo}}})
         self.assertIn(b"jugadores.js", ve(k + "/"))
+        vistos, faltan = set(), {"/js/jugadores.js"}
+        while faltan:  # todo lo que importa el móvil está permitido
+            js = faltan.pop()
+            vistos.add(js)
+            base = "http://x" + js
+            for m in re.findall(r"""(?:from |import\()'(\.[^']+)'""", ve(js).decode()):
+                faltan |= (
+                    {urllib.parse.urlparse(urllib.parse.urljoin(base, m)).path} - vistos - {"/js/vista.js"}
+                )
         self.assertIn(f'"{k}{a}"'.encode(), ve(k + "/eventos"))
         self.assertEqual(ve(k + a), b"visible")
         self.assertEqual(ve(k + fondo), b"\xff\xd8mapa")
@@ -183,15 +192,66 @@ class Servidor(unittest.TestCase):
             "/js/aventura.js",
             "/data/srd.json",
             "/index.html",
+            "/bolsillo/index.html",
             k + "/archivos/..%2fpartidas.db",
         )
         no_ve("/js/..%2f..%2fserver.py", "/css/..%2f..%2fserver.py", "/%C3%B1/")
+        self.pide_un_jugador(k)
         self.pide("/api/jugadores", {"c": None})
         with self.assertRaises(OSError):
             ve(k + "/")
         otra = json.loads(self.pide("/api/jugadores", {"c": "x"}))["enlace"]
         self.assertNotIn(k, otra)  # el enlace viejo no vuelve a valer
         self.pide("/api/jugadores", {"c": None})
+
+    def pide_un_jugador(self, k):
+        """Cada móvil recibe solo su ficha, y lo que pide sale con el nombre de su personaje."""
+        nara, leo = "a" * 24, "b" * 24
+        fichas = {"nara": {"id": "nara", "x": "FICHA-N"}, "leo": {"id": "leo", "x": "FICHA-L"}}
+        self.pide("/api/jugadores/vista", {"c": "x", "vista": {"grupo": []}, "fichas": fichas})
+
+        def manda(ruta, datos, code=200):
+            datos = datos if isinstance(datos, bytes) else json.dumps(datos).encode()
+            r = urllib.request.Request("http://127.0.0.1:5400" + ruta, data=datos)
+            try:
+                with urllib.request.urlopen(r, timeout=5) as f:
+                    self.assertEqual(f.status, code)
+            except urllib.error.HTTPError as e:
+                self.assertEqual((ruta, e.code), (ruta, code))
+                e.close()
+
+        def abre(llave):
+            f = urllib.request.urlopen(f"http://127.0.0.1:5400{k}/eventos?llave={llave}", timeout=5)
+            self.addCleanup(f.close)
+            return f
+
+        def llega(f):
+            while not (x := f.readline()).startswith(b"data:"):
+                pass
+            return x.decode()
+
+        elegir, accion = k + "/elegir", k + "/accion"
+        manda(accion, {"llave": nara, "k": "vida", "d": 1}, 400)  # aún no lleva a nadie
+        manda(elegir, {"llave": nara, "pc": "otro"}, 400)
+        manda(elegir, {"llave": "corta", "pc": "nara"}, 400)
+        manda("/abcdefghjk/elegir", {"llave": nara, "pc": "nara"}, 404)
+        uno, dos = abre(nara), abre(leo)
+        self.assertNotIn("FICHA", llega(uno) + llega(dos))
+        manda(elegir, {"llave": nara, "pc": "nara"})
+        manda(elegir, {"llave": leo, "pc": "nara"}, 400)  # ya la lleva otro móvil
+        manda(elegir, {"llave": leo, "pc": "leo"})
+        x, y = llega(uno), llega(dos)
+        self.assertEqual(("FICHA-N" in x, "FICHA-L" in x), (True, False))
+        self.assertEqual(("FICHA-N" in y, "FICHA-L" in y), (False, True))
+        manda(accion, {"llave": leo, "pc": "nara", "k": "vida", "d": -5})  # no puede hacerse pasar por Nara
+        for malo in (b"[]", b"{", b'{"llave":"' + leo.encode() + b'","x":NaN}', b"[" * 1900):
+            manda(accion, malo, 400)
+        manda(accion, b'{"llave":"' + leo.encode() + b'","x":"\\ud800"}', 400)
+        manda(accion, b" " * 3000, 413)
+        self.assertEqual(
+            json.loads(self.pide("/api/jugadores/pedidos", b"")), [{"pc": "leo", "k": "vida", "d": -5}]
+        )
+        self.assertEqual(json.loads(self.pide("/api/jugadores/pedidos", b"")), [])  # se recogen una vez
 
     def test_entradas_malas(self):
         self.falla(400, "/api/e/x/enc/a", {"id": "otro"}, "PUT")
@@ -297,6 +357,20 @@ class DosEquipos(unittest.TestCase):
         for malo in ("../partidas.db", "no-existe.db"):
             with self.assertRaises(ValueError):
                 copias.restaurar(self.pc.con, self.pc.lock, carpeta, malo, "x")
+
+    def test_carpeta_de_dropbox(self):
+        """La de la app de bolsillo se propone sola, y dentro siempre va la misma: es donde mira el móvil."""
+        dropbox = self.nube / "Otro sitio"
+        app = dropbox / "Aplicaciones" / sincro.NOMBRE
+        app.mkdir(parents=True)
+        (self.nube / "Dropbox").mkdir()
+        info = self.nube / "Dropbox" / "info.json"
+        info.write_text(json.dumps({"personal": {"path": str(dropbox)}}), "utf8")
+        with mock.patch.dict(os.environ, LOCALAPPDATA=str(self.nube)):
+            self.assertEqual(sincro.propuestas()[0], str(app))
+        self.pc.carpeta = str(app)
+        self.pasa(self.pc)
+        self.assertTrue(list((app / sincro.NOMBRE).glob("*.tlp")))
 
     def test_archivo_roto_y_sin_carpeta(self):
         self.pon(self.pc, "a", 1, 10)

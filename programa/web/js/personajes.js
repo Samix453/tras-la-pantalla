@@ -233,9 +233,13 @@ export function edit(src) {
         },
         h(
           'div.con-retrato',
-          portrait(x, (v) => {
-            x.img = v;
-          }, 'aventurero'),
+          portrait(
+            x,
+            (v) => {
+              x.img = v;
+            },
+            'aventurero',
+          ),
           h(
             'div.rejilla',
             f('name', 'Nombre', 'text', { required: true }),
@@ -324,8 +328,9 @@ const TABS = [
   ['Notas', 1],
 ];
 let tab = 'Tiradas';
-/** Ficha completa. vitals:false cuando la fila del combate ya enseña vida, CA e iniciativa. */
-export function sheet(c, { vitals = true, solo = false } = {}) {
+/** Ficha completa. vitals:false cuando la fila del combate ya enseña vida, CA e iniciativa.
+ * pide: en el móvil de un jugador, con qué se piden los cambios a la app del máster. */
+export function sheet(c, { vitals = true, solo = false, pide } = {}) {
   const box = h('article.perfil.pj'),
     n = now(c);
   const put = () => save('chars', c, { quiet: true });
@@ -336,14 +341,16 @@ export function sheet(c, { vitals = true, solo = false } = {}) {
         'aria-label': `Espacio de nivel ${l} gastado`,
         checked: j < (n.used[l - 1] || 0),
         onchange: (e) => {
-          n.used[l - 1] = clamp((n.used[l - 1] || 0) + (e.target.checked ? 1 : -1), 0, c.slots[l - 1]);
+          const v = clamp((n.used[l - 1] || 0) + (e.target.checked ? 1 : -1), 0, c.slots[l - 1]);
+          if (pide) return pide({ k: 'espacio', l, v });
+          n.used[l - 1] = v;
           put();
           draw();
         },
       }),
     );
   const draw = () => {
-    const T = TABS.filter(([, ok]) => ok === 1 || ok(c));
+    const T = TABS.filter(([t, ok]) => (ok === 1 || ok(c)) && !(pide && t === 'Notas'));
     if (!T.some(([t]) => t === tab)) tab = 'Tiradas';
     const body = {
       Tiradas: () => [
@@ -493,11 +500,17 @@ export function sheet(c, { vitals = true, solo = false } = {}) {
         h(
           'header',
           vitals &&
-            portrait(c, (v) => {
-              c.img = v;
-              c.imgOwn = !!v;
-              put();
-            }, 'aventurero'),
+            (pide
+              ? c.img && h('span.retrato', h('img', { src: c.img, alt: '', referrerpolicy: 'no-referrer' }))
+              : portrait(
+                  c,
+                  (v) => {
+                    c.img = v;
+                    c.imgOwn = !!v;
+                    put();
+                  },
+                  'aventurero',
+                )),
           h(
             'div',
             vitals && h('h1', c.name),
@@ -506,56 +519,57 @@ export function sheet(c, { vitals = true, solo = false } = {}) {
               [c.race, c.classes, !c.classes && 'Nivel ' + c.level, c.player].filter(Boolean).join(', '),
             ),
           ),
-          h(
-            'div.acciones',
-            solo && ib('mas', 'Añadir personajes', addCharacter),
-            c.url &&
-              (() => {
-                const b = ib('refrescar', 'Actualizar desde nivel20', () => refresh(c, b));
-                return b;
-              })(),
-            c.url &&
-              h(
-                'a.ib',
-                {
-                  href: c.url,
-                  target: '_blank',
-                  rel: 'noopener',
-                  title: 'Abrir en nivel20',
-                  'aria-label': 'Abrir en nivel20',
-                },
-                icon('enlace'),
+          !pide &&
+            h(
+              'div.acciones',
+              solo && ib('mas', 'Añadir personajes', addCharacter),
+              c.url &&
+                (() => {
+                  const b = ib('refrescar', 'Actualizar desde nivel20', () => refresh(c, b));
+                  return b;
+                })(),
+              c.url &&
+                h(
+                  'a.ib',
+                  {
+                    href: c.url,
+                    target: '_blank',
+                    rel: 'noopener',
+                    title: 'Abrir en nivel20',
+                    'aria-label': 'Abrir en nivel20',
+                  },
+                  icon('enlace'),
+                ),
+              ib('puntos', 'Más', (e) =>
+                menu(e.currentTarget, [
+                  { label: 'Descanso corto', icon: 'corazon', run: () => shortRest(c) },
+                  { label: 'Descanso largo', icon: 'corazon', run: () => longRest([c]) },
+                  null,
+                  { label: 'Editar', icon: 'editar', run: () => edit(c) },
+                  {
+                    label: c.away ? 'Vuelve a la mesa' : 'Hoy no juega',
+                    icon: c.away ? 'ojo' : 'ojono',
+                    run: () => {
+                      c.away = !c.away;
+                      save('chars', c);
+                    },
+                  },
+                  {
+                    label: 'Borrar',
+                    icon: 'basura',
+                    bad: true,
+                    run: () => {
+                      del('chars', c.id);
+                      if (location.hash.includes(c.id)) location.hash = '#/personajes';
+                    },
+                  },
+                ]),
               ),
-            ib('puntos', 'Más', (e) =>
-              menu(e.currentTarget, [
-                { label: 'Descanso corto', icon: 'corazon', run: () => shortRest(c) },
-                { label: 'Descanso largo', icon: 'corazon', run: () => longRest([c]) },
-                null,
-                { label: 'Editar', icon: 'editar', run: () => edit(c) },
-                {
-                  label: c.away ? 'Vuelve a la mesa' : 'Hoy no juega',
-                  icon: c.away ? 'ojo' : 'ojono',
-                  run: () => {
-                    c.away = !c.away;
-                    save('chars', c);
-                  },
-                },
-                {
-                  label: 'Borrar',
-                  icon: 'basura',
-                  bad: true,
-                  run: () => {
-                    del('chars', c.id);
-                    if (location.hash.includes(c.id)) location.hash = '#/personajes';
-                  },
-                },
-              ]),
             ),
-          ),
         ),
         h(
           'div.vitales',
-          vitals && hpBox(c, draw),
+          vitals && hpBox(c, draw, pide),
           vitals &&
             h(
               'dl.cifras',
@@ -635,9 +649,10 @@ export const hpBar = (hp, max, temp) =>
     class: hp <= max / 4 ? 'grave' : hp <= max / 2 ? 'mal' : '',
     style: { '--v': clamp(hp / max, 0, 1), '--t': clamp((temp || 0) / max, 0, 1) },
   });
-export function hpBox(c, done) {
+export function hpBox(c, done, pide) {
   const n = now(c);
   const go = (d) => {
+    if (pide) return pide({ k: 'vida', d });
     hit(n, c.hpMax, d, c.name, conSave(c));
     save('chars', c);
     done();
@@ -649,6 +664,7 @@ export function hpBox(c, done) {
       c.hpMax,
       go,
       (v) => {
+        if (pide) return pide({ k: 'temp', v });
         n.temp = v;
         save('chars', c);
         done();
@@ -758,29 +774,46 @@ export function view(root, id) {
       all.length
         ? h(
             'div.lienzo.fichas',
-            all.length > 1 && h(
-              'div.caras-pj',
-              all.map((c) =>
-                h(
-                  'a',
-                  {
-                    href: '#/personajes/' + c.id,
-                    title: c.name,
-                    'aria-label': c.name,
-                    'aria-current': c === cur ? 'true' : null,
-                    class: c.away ? 'fuera' : '',
-                  },
-                  c.img ? h('img', { src: c.img, alt: '', referrerpolicy: 'no-referrer' }) : icon('persona'),
-                  c !== cur && h('span', c.name),
+            all.length > 1 &&
+              h(
+                'div.caras-pj',
+                all.map((c) =>
+                  h(
+                    'a',
+                    {
+                      href: '#/personajes/' + c.id,
+                      title: c.name,
+                      'aria-label': c.name,
+                      'aria-current': c === cur ? 'true' : null,
+                      class: c.away ? 'fuera' : '',
+                    },
+                    c.img
+                      ? h('img', { src: c.img, alt: '', referrerpolicy: 'no-referrer' })
+                      : icon('persona'),
+                    c !== cur && h('span', c.name),
+                  ),
                 ),
+                ib('mas', 'Añadir personajes', addCharacter),
               ),
-              ib('mas', 'Añadir personajes', addCharacter),
-            ),
             sheet(cur, { solo: all.length === 1 }),
           )
         : h('div.vacio', btn('Añadir personajes', addCharacter, { class: 'pri' }, 'mas')),
     );
   };
   draw();
-  return { refresh: (c, i, remote) => c === 'chars' && (get('chars', id) || !id) && view(root, id) };
+  let live = true;
+  const repite = () => live && (get('chars', id) || !id) && view(root, id),
+    escribe = () => root.contains(document.activeElement) && document.activeElement.isContentEditable;
+  return {
+    refresh: (c, i, remote) => {
+      if (c !== 'chars') return;
+      // un jugador cambia su vida mientras se escriben las notas: se espera a que se suelten
+      if (remote && escribe())
+        root.addEventListener('focusout', () => setTimeout(repite, 250), { once: true });
+      else repite();
+    },
+    destroy: () => {
+      live = false;
+    },
+  };
 }

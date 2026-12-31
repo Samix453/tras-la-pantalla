@@ -22,7 +22,6 @@ IMG = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/
 
 lock = threading.RLock()
 clients = set()
-mesa = Mesa(WEB, FILES, PORT + 1)
 
 
 def connect():
@@ -64,6 +63,9 @@ def broadcast(msg):
     data = json.dumps(msg, ensure_ascii=False)
     for q in list(clients):
         q.put(data)
+
+
+mesa = Mesa(WEB, FILES, PORT + 1, broadcast)
 
 
 def save_file(data, mime):
@@ -321,8 +323,10 @@ class Handler(Base):
             return self.reply({"url": mesa.fondo(raw)})
         if path == "/api/jugadores/vista":
             d = js()
-            mesa.publicar(d["c"], d["vista"])
+            mesa.publicar(d["c"], d["vista"], d.get("fichas", {}))
             return self.reply({"ok": True})
+        if path == "/api/jugadores/pedidos":
+            return self.reply(mesa.recoger())
         if path == "/api/copias":
             d = js()
             for c, coll, id_, j in copias.restaurar(db, lock, COPIAS, str(d["archivo"]), str(d["id"])):

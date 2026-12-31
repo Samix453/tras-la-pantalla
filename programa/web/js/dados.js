@@ -62,35 +62,46 @@ let mode = 0; // −1 desventaja, 1 ventaja
 const log = () => get('rolls', 'log') || { id: 'log', items: [] };
 const listeners = [];
 
-/** Tira y apunta. Devuelve el total. */
+let pedir = null;
+/** En el móvil de un jugador no se tira: se le pide a la app del máster. */
+export const tirarFuera = (f) => {
+  pedir = f;
+};
+const D20 = /(^|[^\d])1?d20(?!\d|k)/;
+/** Tira, apunta y enseña los dados. */
 export function throwDice(expr, label = '') {
-  let e = expr;
-  let advantage = 0;
-  if (mode && /(^|[^\d])1?d20(?!\d|k)/.test(e)) {
-    e = e.replace(/(^|[^\d])1?d20(?!\d|k)/, (_, p) => `${p}2d20${mode > 0 ? 'kh1' : 'kl1'}`);
-    advantage = mode;
-    setMode(0);
+  const con = D20.test(expr) ? mode : 0;
+  if (pedir) {
+    roll(expr); // avisa aquí si está mal escrita
+    pedir({ k: 'tirar', expr, label, con });
+  } else {
+    anotar(expr, label, con);
+    openTray(true);
   }
+  if (con) setMode(0);
+}
+/** Tira y apunta. con: 1 ventaja, −1 desventaja. pc: el jugador que la ha pedido. */
+export function anotar(expr, label, con = 0, pc) {
+  const advantage = D20.test(expr) ? con : 0,
+    e = advantage ? expr.replace(D20, (_, p) => `${p}2d20${con > 0 ? 'kh1' : 'kl1'}`) : expr;
   const r = roll(e),
     l = log();
   const d20 = r.parts.find((p) => p.faces === 20)?.ds.filter((d) => d.on) || [];
-  l.items = [
-    {
-      id: uid(),
-      label,
-      advantage,
-      expr: expr.replace(/\s+/g, ''),
-      total: r.total,
-      parts: r.parts,
-      crit: d20.length === 1 ? (d20[0].v === 20 ? 1 : d20[0].v === 1 ? -1 : 0) : 0,
-      t: Date.now(),
-    },
-    ...l.items,
-  ].slice(0, 60);
+  const t = {
+    id: uid(),
+    label,
+    advantage,
+    expr: expr.replace(/\s+/g, ''),
+    total: r.total,
+    parts: r.parts,
+    crit: d20.length === 1 ? (d20[0].v === 20 ? 1 : d20[0].v === 1 ? -1 : 0) : 0,
+    t: Date.now(),
+    ...(pc && { pc }),
+  };
+  l.items = [t, ...l.items].slice(0, 60);
   save('rolls', l, { quiet: true });
-  openTray(true);
   drawLog(true);
-  return r.total;
+  return t;
 }
 function setMode(m) {
   mode = m;
@@ -144,8 +155,14 @@ const SHAPE = {
   6: ['M3 5L8 2H21V18L17 22H3Z', 'M3 5H17V22M17 5L21 2'],
   8: ['M12 1L22 12L12 23L2 12Z', 'M2 12L8 7H16L22 12L16 17H8Z'],
   10: ['M12 1L22 9L19 17L12 23L5 17L2 9Z', 'M2 9L12 6L22 9M5 17L12 19L19 17M12 1V6M12 19V23'],
-  12: ['M12 1L20 5L23 14L17 22H7L1 14L4 5Z', 'M12 5L20 10L17 18H7L4 10ZM12 1V5M4 5V10M20 5V10M7 18V22M17 18V22'],
-  20: ['M12 1L22 6V18L12 23L2 18V6Z', 'M2 6L12 4L22 6L19 18H5L2 6M5 18L12 4L19 18M12 23L5 18H2M12 23L19 18H22'],
+  12: [
+    'M12 1L20 5L23 14L17 22H7L1 14L4 5Z',
+    'M12 5L20 10L17 18H7L4 10ZM12 1V5M4 5V10M20 5V10M7 18V22M17 18V22',
+  ],
+  20: [
+    'M12 1L22 6V18L12 23L2 18V6Z',
+    'M2 6L12 4L22 6L19 18H5L2 6M5 18L12 4L19 18M12 23L5 18H2M12 23L19 18H22',
+  ],
   100: ['M12 1A11 11 0 1 1 12 23A11 11 0 1 1 12 1', 'M4 9L9 4H15L20 9M4 15L9 20H15L20 15'],
 };
 const die = (faces, text, cls = '') => {
@@ -176,7 +193,10 @@ function drawLog(fresh) {
             'div.caras',
             r.parts.flatMap((p) =>
               p.ds
-                ? [...(p.neg ? [h('span', '−')] : []), ...p.ds.map((d) => die(p.faces, d.v, d.on ? '' : 'fuera'))]
+                ? [
+                    ...(p.neg ? [h('span', '−')] : []),
+                    ...p.ds.map((d) => die(p.faces, d.v, d.on ? '' : 'fuera')),
+                  ]
                 : [h('span', sign(p.n))],
             ),
           ),
@@ -248,7 +268,12 @@ function build() {
   tray = h(
     'aside.bandeja',
     { 'aria-label': 'Dados' },
-    h('header', icon('dados'), h('h2', 'Dados'), ib('x', 'Cerrar dados', () => openTray(false))),
+    h(
+      'header',
+      icon('dados'),
+      h('h2', 'Dados'),
+      ib('x', 'Cerrar dados', () => openTray(false)),
+    ),
     h(
       'div.dados',
       [4, 6, 8, 10, 12, 20, 100].map((n) =>
@@ -273,14 +298,15 @@ function build() {
       h('button.btn.pri', { type: 'submit' }, 'Tirar'),
     ),
     logBox,
-    h(
-      'footer',
-      ib('basura', 'Vaciar tiradas', () => {
-        save('rolls', { id: 'log', items: [] }, { quiet: true });
-        drawLog();
-      }),
-    ),
+    !pedir &&
+      h(
+        'footer',
+        ib('basura', 'Vaciar tiradas', () => {
+          save('rolls', { id: 'log', items: [] }, { quiet: true });
+          drawLog();
+        }),
+      ),
   );
   document.body.append(tray);
 }
-export const refreshLog = () => drawLog();
+export const refreshLog = drawLog;

@@ -43,6 +43,29 @@ export const meters = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y
 /** La niebla tapa el centro de la ficha. */
 export const oculta = (m, t) =>
   !!m.fog && at(m.seen, m, Math.floor(t.x + t.s / 2), Math.floor(t.y + t.s / 2)) !== '1';
+/** ¿Puede un jugador dejar ahí su figura? Dentro del mapa y en lo descubierto. */
+export const cabe = (m, t, { x, y }) => {
+  const s = t.s || 1;
+  return (
+    [x, y].every((n) => typeof n === 'number' && Number.isInteger(n * 2)) &&
+    Math.min(x, y) >= 0 &&
+    x + s <= m.w &&
+    y + s <= m.h &&
+    !oculta(m, { x, y, s })
+  );
+};
+/** Letrero junto a un punto: metros, medidas. */
+export function cartel(g, css, z, t, x, y) {
+  const f = 17 / z;
+  g.font = `700 ${f}px ${css.fontFamily}`;
+  const w = g.measureText(t).width + f * 0.7;
+  g.fillStyle = css.getPropertyValue('--panel');
+  g.fillRect(x + f * 0.8, y - f * 1.7, w, f * 1.5);
+  g.fillStyle = css.getPropertyValue('--tinta');
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillText(t, x + f * 1.15, y - f * 0.92);
+}
 export const olvidar = (src) => delete imgs[src];
 
 /** tokens: [{x, y, s, name, img, color, hp, max, foe, on, hidden, conds}] ya resueltos. */

@@ -17,7 +17,7 @@ Todo está en `datos/`, con una copia por día en `datos/copias/`. Git no la sub
 
 ## Los jugadores, en su móvil
 
-En el mapa, **Jugadores → Enlace para móviles** da una dirección para quien esté en tu misma wifi. Ven el mapa descubierto, los turnos y lo que les enseñes; lo oculto no sale de tu equipo. La primera vez, Windows pregunta si permites Python en la red: marca solo **redes privadas**. El enlace deja de valer al pulsar «Dejar de compartir» o al cerrar la app.
+En el mapa, **Jugadores → Enlace para móviles** da una dirección para quien esté en tu misma wifi. Cada uno elige su personaje y tiene el mapa descubierto, su ficha y sus dados: mueve su figura, apunta su vida y sus espacios de conjuro, y tira; todo te llega a ti al momento. Con «Solo mirar» sirve para una tele. Lo oculto y tus notas no salen de tu equipo. La primera vez, Windows pregunta si permites Python en la red: marca solo **redes privadas**. El enlace deja de valer al pulsar «Dejar de compartir» o al cerrar la app.
 
 ## Usarla en dos equipos
 
@@ -25,6 +25,12 @@ En el mapa, **Jugadores → Enlace para móviles** da una dirección para quien 
 2. En la portada, **Sincronizar**, elige esa carpeta y pulsa «Activar». Una vez en cada equipo.
 
 Al abrir se trae lo último, y al usarla y al cerrarla se guarda lo nuevo. Se puede jugar sin internet. Antes de salir de casa, abre la app en el portátil con conexión y mira en **Sincronizar** la hora del otro equipo. Si cambias lo mismo en los dos sin sincronizar, queda lo más reciente; lo anterior está en **Copias**.
+
+## Apuntar ideas en la calle
+
+[**Abre esto en tu móvil**](https://samix453.github.io/tras-la-pantalla/programa/web/bolsillo/) y añádelo a la pantalla de inicio. Escribe y listo: en el PC aparece en **Documentos**, carpeta «Ideas». Funciona sin cobertura; se envía cuando vuelve, al abrir la app.
+
+Usa Dropbox: elígelo en **Sincronizar** en cada equipo, con la carpeta `Aplicaciones/Tras la Pantalla…`. Para tu propia copia, crea una app en [dropbox.com/developers](https://www.dropbox.com/developers/apps) y pon su «App key» en `programa/web/bolsillo/nube.js`.
 
 ## Cambiar la app
 

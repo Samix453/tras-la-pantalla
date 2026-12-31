@@ -109,3 +109,91 @@
 :fullscreen #completa {
   display: none;
 }
+/* el móvil de un jugador */
+.publico canvas {
+  touch-action: none;
+}
+#barra {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 35;
+  height: calc(3.4rem + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  background: var(--panel);
+  border-top: 1px solid var(--raya);
+}
+#barra button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  font-size: .84rem;
+  color: var(--tinta2);
+  border-top: 3px solid transparent;
+}
+#barra .ico {
+  font-size: 1.35rem;
+}
+#barra [aria-current='true'] {
+  color: var(--tinta);
+  border-color: var(--viva);
+}
+#ficha,
+.publico .bandeja {
+  position: fixed;
+  inset: 0 0 calc(3.4rem + env(safe-area-inset-bottom));
+  z-index: 30;
+  overflow-y: auto;
+  background: var(--fondo);
+}
+#ficha {
+  padding: 1rem;
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  justify-items: center;
+}
+#ficha .perfil {
+  width: 100%;
+}
+.publico.con-dados .bandeja {
+  width: auto;
+  border: 0;
+}
+body.publico:not(.con-dados) .bandeja {
+  display: none;
+}
+.publico .bandeja > header .ib {
+  display: none;
+}
+.publico #tirada {
+  z-index: 40;
+}
+#todo,
+#entrar {
+  position: fixed;
+  z-index: 20;
+  left: .7rem;
+  top: .7rem;
+  background: var(--panel);
+}
+#entrar {
+  opacity: .5;
+}
+#entrar:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+dialog .caras-pj {
+  display: grid;
+}
+.caras-pj button {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: .3rem;
+  border: 1px solid var(--raya);
+  border-radius: 3px;
+  min-height: 3rem;
+}

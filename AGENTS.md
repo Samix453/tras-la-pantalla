@@ -33,7 +33,8 @@ App de escritorio para dirigir D&D 5e. Un servidor local en Python (solo bibliot
 | Bestiario | `criaturas.js` | `ficha.css` |
 | Arsenal, Conjuros, Reglas, Azar | `compendio.js`; textos en `reglas.js` y `azar.js` | `consulta.css` |
 | Dados | `dados.js` | `dados.css` |
-| Ventana y enlace de los jugadores | `vista.js` (qué ven), `jugadores.js` (cómo se ve), `publicar.js` (el enlace), `../jugadores.html` | `jugadores.css` |
+| Ventana y enlace de los jugadores | `vista.js` (qué ven), `jugadores.js` (cómo se ve), `movil.js` (personaje, ficha, dados y mover la figura), `pedidos.js` (qué se les acepta), `publicar.js` (el enlace), `../jugadores.html` | `jugadores.css` |
+| App de bolsillo (ideas desde la calle) | `../bolsillo/`: `bolsillo.js` (pantalla), `ideas.js` (qué guarda), `nube.js` (Dropbox), `sw.js` (abrir sin cobertura) | `../bolsillo/bolsillo.css` |
 
 Para añadir un mueble o un tejado: una línea en `OBJETOS` (medidas y colores), su dibujo en `PINTA` y su sitio en `PRESETS`, todo en `objetos.js`.
 
@@ -52,6 +53,8 @@ Las pantallas importan de `js/nucleo.js`, que reúne `js/nucleo/`: `basico` (cre
 3. Colores siempre con variables: `--fondo --panel --panel2 --raya --tinta --tinta2 --viva --mal`. `--viva` es lo que se toca y la vida; `--mal`, el daño y el peligro. Letras: `--titulo` y `--texto`.
 4. En pantallas anchas el contenido va centrado. Mira 1920 y 1280 de ancho.
 5. Lo que no deben ver los jugadores (niebla, fichas ocultas) se quita en `vista.js`; el mapa sale hacia el enlace como una imagen ya recortada por la niebla (`publicar.js`). Todo dato nuevo para los jugadores pasa por `vista.js`, y se añade a su prueba en `pruebas.html`. Al servidor del enlace (`jugadores.py`) no se le da acceso a la base de datos.
+6. Un móvil nunca guarda: pide (`movil.js`), `jugadores.py` pone de qué personaje viene y la app del máster lo comprueba y lo hace (`pedidos.js`). Una acción nueva se añade en `HACER`, con su prueba. Si el móvil usa un módulo nuevo, va también en `CODIGO` (`jugadores.py`).
+7. La app de bolsillo es una web sin servidor (GitHub Pages): no puede usar `/api`. Es un equipo más de `sincro.py`: escribe solo su `.tlp`, con las mismas filas. Rutas siempre relativas.
 
 ## Probar
 

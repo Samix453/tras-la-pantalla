@@ -86,12 +86,12 @@ addEventListener('beforeunload', (e) => {
 export const flushAll = () => Promise.all([...pending.keys()].map(flush));
 
 /** Guarda en memoria al momento y en disco enseguida. */
-export function save(coll, obj, { quiet = false, wait = 250 } = {}) {
+export function save(coll, obj, { quiet = false, wait = 250, remote = false } = {}) {
   const l = list(coll),
     i = l.findIndex((x) => x.id === obj.id);
   i < 0 ? l.push(obj) : (l[i] = obj);
   queue(coll, obj.id, obj, wait);
-  if (!quiet) emit(coll, obj.id, false);
+  if (!quiet) emit(coll, obj.id, remote);
   return obj;
 }
 export function add(coll, obj) {
@@ -163,6 +163,7 @@ function listen() {
   es.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.by === ME || (m.c !== '_' && m.c !== S.c)) return;
+    if (m.coll === 'jugadores') return dispatchEvent(new Event('jugadores')); // piden algo: pedidos.js
     if (pending.has(`${m.c}/${m.coll}/${m.id}`)) return; // lo de aquí es posterior y está a punto de guardarse
     const l = list(m.coll),
       i = l.findIndex((x) => x.id === m.id);

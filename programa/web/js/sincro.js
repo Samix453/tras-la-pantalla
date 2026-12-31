@@ -42,7 +42,7 @@ export async function sincroDialog() {
             ),
           ]
         : [
-            !s.propuestas.length && h('p', 'Inicia sesión en OneDrive o Google Drive en este equipo.'),
+            !s.propuestas.length && h('p', 'Inicia sesión en Dropbox, OneDrive o Google Drive en este equipo.'),
             field(
               'Carpeta en la nube',
               input({ name: 'carpeta', value: s.propuestas[0], required: true, list: 'nubes' }),

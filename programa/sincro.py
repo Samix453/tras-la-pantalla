@@ -12,6 +12,7 @@ import copias
 NOMBRE = "Tras la Pantalla"
 EQUIPO = re.sub(r"[^\w-]", "-", platform.node()) or "equipo"
 CADA = 30  # segundos
+APPS = ("Aplicaciones", "Apps")  # donde Dropbox pone la carpeta de cada app
 ID = re.compile(r"[\w-]{1,64}")
 IMAGEN = re.compile(r"\w+\.(png|jpg|webp|gif)")
 
@@ -34,7 +35,15 @@ def propuestas():
                 sitios.append(winreg.QueryValueEx(k, "UserFolder")[0])
         except OSError:
             pass
-    sitios += [casa / "Dropbox", casa / "Mi unidad", casa / "My Drive", "G:/Mi unidad", "G:/My Drive"]
+    dropbox = casa / "Dropbox"
+    try:  # dónde está de verdad lo dice Dropbox
+        info = Path(os.environ.get("LOCALAPPDATA", casa), "Dropbox", "info.json")
+        dropbox = Path(json.loads(info.read_text("utf8"))["personal"]["path"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    # si está la carpeta de la app de bolsillo, es esa: el móvil no ve ninguna otra
+    sitios = [d for n in APPS for d in sorted((dropbox / n).glob(NOMBRE + "*"))] + sitios
+    sitios += [dropbox, casa / "Mi unidad", casa / "My Drive", "G:/Mi unidad", "G:/My Drive"]
     return list(dict.fromkeys(str(Path(s)) for s in sitios if s and os.path.isdir(s)))
 
 
@@ -99,7 +108,9 @@ class Sincro:
         base = Path(self.carpeta)
         if not base.is_dir():
             raise ValueError("No se encuentra la carpeta")
-        if base.name != NOMBRE:
+        if (
+            base.name != NOMBRE or base.parent.name in APPS
+        ):  # el móvil busca siempre dentro (bolsillo/nube.js)
             base /= NOMBRE
         nube, aqui = base / "archivos", self.datos / "archivos"
         nube.mkdir(parents=True, exist_ok=True)

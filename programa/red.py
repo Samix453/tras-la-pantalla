@@ -37,9 +37,10 @@ class Base(BaseHTTPRequestHandler):
             **headers,
         )
 
-    def emitir(self, clients, primero=None):
+    def emitir(self, clients, primero=None, llave=""):
         """Avisos en directo hasta que el navegador se vaya. Con None en la cola, se corta."""
         q = queue.Queue()
+        q.llave = llave  # de qué móvil es
         clients.add(q)
         self.close_connection = True
         try:

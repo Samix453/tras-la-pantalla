@@ -1,7 +1,8 @@
 // Enlace para los jugadores: manda su vista cada vez que cambia algo, con el mapa ya recortado por la niebla.
 import { S, h, btn, api, dialog, toast, oops } from './nucleo.js';
 import { paint } from './lamina.js';
-import { vista } from './vista.js';
+import { vista, fichas } from './vista.js';
+import { atender } from './pedidos.js';
 
 let activo = null, // la partida que se comparte
   timer,
@@ -22,7 +23,7 @@ async function publicar() {
   try {
     const v = vista();
     if (v.m) v.m = await recortar(v.m);
-    await api('jugadores/vista', { body: { c: activo, vista: v } });
+    await api('jugadores/vista', { body: { c: activo, vista: v, fichas: fichas() } });
   } catch (e) {
     console.error(e);
     await estado().catch(() => {});
@@ -67,9 +68,15 @@ async function estado(body) {
   hecho = '';
   return s;
 }
+// Con varias ventanas abiertas, los recoge la primera que llega y las demás no encuentran nada.
+const recoger = async () => {
+  if (compartiendo()) (await api('jugadores/pedidos')).forEach(atender);
+};
 export async function inicio() {
   addEventListener('datos', () => programar());
+  addEventListener('jugadores', () => recoger().catch(console.error));
   await estado();
+  recoger().catch(console.error);
   programar();
 }
 export async function enlaceDialog() {

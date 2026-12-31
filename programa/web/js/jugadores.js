@@ -16,6 +16,7 @@ let W,
   ping = null,
   last = {},
   timer,
+  mio = null, // movil.js, si se entra por el enlace: su encuadre y su figura
   s = { tokens: [], turnos: [] }; // lo que hay que enseñar: vista.js
 const wake = () => {
   raf ||= requestAnimationFrame(draw);
@@ -42,6 +43,16 @@ function frame(m, tokens) {
     h: Math.max(6, bottom - top + 2),
   };
 }
+function tirada(r) {
+  dice.replaceChildren(h('span', r.label || ''), h('strong', String(r.total)));
+  dice.className = r.crit > 0 ? 'critico' : r.crit < 0 ? 'pifia' : '';
+  dice.hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(dice.onclick, 7000);
+}
+dice.onclick = () => {
+  dice.hidden = true;
+};
 function draw() {
   raf = 0;
   const m = s.m;
@@ -61,19 +72,22 @@ function draw() {
   last.black = s.black;
   cv.hidden = !m;
   if (m) {
-    const tokens = s.tokens,
+    const tokens = mio ? mio.figuras(s.tokens) : s.tokens,
+      alto = H - (mio ? mio.barra() : 0),
       v = s.view || (s.auto ? frame(m, tokens) : { x: m.w / 2, y: m.h / 2, w: m.w, h: m.h }),
       width = W - (order.hidden ? 0 : Math.min(W * .4, order.offsetWidth + 32)),
-      z = Math.min(width / v.w, H / v.h);
+      z = Math.min(width / v.w, alto / v.h),
+      suyo = { z, x: width / 2 - v.x * z, y: alto / 2 - v.y * z };
     paint(g, m, {
       W,
       H,
-      cam: { z, x: width / 2 - v.x * z, y: H / 2 - v.y * z },
+      cam: mio ? mio.encuadre(suyo) : suyo,
       tokens,
       player: true,
       css,
       ready: wake,
       extra: (g, z) => {
+        mio?.pintar(g, z, css);
         if (!ping) return;
         const k = (performance.now() - ping.t) / 1400;
         if (k > 1) {
@@ -96,15 +110,7 @@ function draw() {
   if (s.roll && s.roll.id !== last.roll) {
     const first = last.roll === undefined;
     last.roll = s.roll.id;
-    if (!first) {
-      dice.replaceChildren(h('span', s.roll.label || ''), h('strong', String(s.roll.total)));
-      dice.className = s.roll.crit > 0 ? 'critico' : s.roll.crit < 0 ? 'pifia' : '';
-      dice.hidden = false;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        dice.hidden = true;
-      }, 7000);
-    }
+    if (!first) tirada(s.roll);
   } else last.roll ??= null;
   if (s.ping && s.ping.id !== last.ping) {
     if (last.ping !== undefined) {
@@ -148,14 +154,18 @@ if (location.pathname === '/jugadores') {
   addEventListener('hashchange', (e) => (e.newURL ? location.reload() : leer())); // sin newURL: aviso interno de datos puestos al día
   onChange(leer);
 } else {
+  const { movil, llave } = await import('./movil.js');
+  mio = movil(cv, wake, tirada);
   let n = 0;
-  new EventSource('eventos').onmessage = (e) => {
-    const v = JSON.parse(e.data),
+  new EventSource('eventos?llave=' + llave).onmessage = (e) => {
+    const { vista: v, ficha } = JSON.parse(e.data),
       yo = ++n,
       viejo = s.m?.img,
       nuevo = v.m?.img;
+    mio.ficha(ficha, v.grupo);
     const listo = () => {
       if (yo !== n) return;
+      mio.mapa(v);
       poner(v);
       if (viejo && viejo !== nuevo) olvidar(viejo); // en una partida larga llenarían el móvil
     };

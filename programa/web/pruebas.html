@@ -6,9 +6,11 @@
   import { difficulty } from '/js/reglas.js';
   import { hurt } from '/js/personajes.js';
   import { clean, S } from '/js/nucleo.js';
-  import { vista } from '/js/vista.js';
+  import { vista, fichas } from '/js/vista.js';
+  import { atender } from '/js/pedidos.js';
   import { dibujar } from '/js/publicar.js';
   import { PRESETS, OBJETOS, montar, conContenido, recolocar, pintar } from '/js/objetos.js';
+  import * as bolsillo from '/bolsillo/ideas.js';
   const out = [];
   let bad = 0;
   const eq = (n, a, b) => {
@@ -237,9 +239,93 @@
       [...g.getImageData(px / 2, px / 2, 1, 1).data].join() !== tinta.join(),
       true,
     );
+    // lo que se pide desde el móvil
+    const nara = S.data.chars[0],
+      ficha = () => fichas().nara;
+    Object.assign(nara, {
+      ab: [10, 10, 14, 10, 10, 10],
+      slots: [2],
+      url: 'SECRETO',
+      spells: [[1, 'Escudo']],
+    });
+    S.srd.spells = [{ name: 'Escudo' }, { name: 'SECRETO' }];
+    const suya = JSON.stringify(fichas());
+    eq('la ficha sale sin secretos', [suya.includes('Escudo'), suya.includes('SECRETO')], [true, false]);
+    // sin partida abierta en el servidor de pruebas: que no intente guardar
+    const real = window.fetch;
+    window.fetch = async () => new Response('{}');
+    const pide = (k, p) => atender({ pc: 'nara', k, ...p }),
+      donde = () => [mapa.tokens[0].x, mapa.tokens[0].y];
+    pide('mover', { x: 0, y: 0 });
+    eq('mueve su figura', donde(), [0, 0]);
+    for (const [x, y] of [
+      [1, 0],
+      [-1, 0],
+      [0, 9],
+      [0.3, 0],
+      ['0', 0],
+      [null, 0],
+    ])
+      pide('mover', { x, y });
+    eq('ni a la niebla ni fuera del mapa', donde(), [0, 0]);
+    pide('vida', { d: -5 });
+    pide('vida', { d: 'x' });
+    pide('temp', { v: 3 });
+    pide('espacio', { l: 1, v: 9 });
+    pide('espacio', { l: 4, v: 1 });
+    eq('vida, temporales y espacios', [nara.now.hp, nara.now.temp, nara.now.used], [12, 3, { 0: 2 }]);
+    pide('tirar', { expr: '1d20+3', label: 'Sigilo · Nara', con: 1 });
+    pide('tirar', { expr: 'hola' });
+    pide('constructor', {});
+    atender({ pc: 'orco', k: 'vida', d: -9 });
+    const [t] = ficha().tiradas;
+    eq('tira con ventaja y lo ve', [t.label, t.advantage, t.parts[0].ds.length], ['Sigilo', 1, 2]);
+    eq('las del máster no salen', ficha().tiradas.length, 1);
+    eq('no toca a otros', S.data.enc[0].cs[0].hp, 13);
+    await new Promise((r) => setTimeout(r, 400));
+    window.fetch = real;
     S.data.shared[0].img = '/archivos/a.png';
     eq('con una imagen, el mapa no sale', [vista().m, vista().tokens], [null, []]);
     S.data = {};
+  }
+  {
+    // la app de bolsillo: lo que se escribe en la calle
+    const antes = { ...localStorage };
+    localStorage.clear();
+    const b = bolsillo,
+      doc = (folder, body) => JSON.stringify({ id: 'x', name: 'N', folder, body });
+    for (const t of ['Una', 'Una\nDos\n\n<b>tres</b> & "cuatro"', 'larga '.repeat(30).trim(), 'Una\n'.trim()])
+      eq(`va y vuelve: ${t.slice(0, 12)}`, b.deDoc(b.aDoc(t)), { texto: t, llano: true });
+    eq('título recortado', b.aDoc('larga '.repeat(30)).name.length <= 61, true);
+    eq('con formato no se toca', b.deDoc({ name: 'N', body: '<p>a <b>b</b></p>' }).llano, false);
+    b.cargar();
+    b.anotar('', 'i1', 'Sin partida aún');
+    eq('sin partida no se manda', [b.envio().filas.length, b.pendiente()], [0, true]);
+    b.unir([
+      ['_', 'campaigns', 'c1', '{"id":"c1","name":"Uno","created":1}', 5],
+      ['c1', 'docs', 'x', doc('Ideas', ''), 5],
+      ['c1', 'docs', 'y', doc('Guiones', 'SECRETO'), 5],
+      ['c1', 'chars', 'z', '{"id":"z"}', 5],
+    ]);
+    eq(
+      'las ideas van a su partida',
+      b.ideas('c1').map((x) => x.name),
+      ['Sin partida aún', 'N'],
+    );
+    eq('no se guarda el resto', /SECRETO|chars/.test(localStorage.filas), false);
+    b.unir([['_', 'campaigns', 'c2', '{"id":"c2","name":"Dos","created":9}', 5]]);
+    eq('una partida nueva no cambia la elegida', b.partidas()[0].id, 'c1');
+    const futuro = Date.now() / 1000 + 9999;
+    b.unir([['c1', 'docs', 'x', doc('Ideas', '<p>PC</p>'), futuro]]);
+    b.anotar('c1', 'x', 'Del móvil');
+    b.unir([['c1', 'docs', 'x', doc('Ideas', '<p>PC</p>'), futuro]]);
+    eq('gana lo último, aunque el PC vaya adelantado', b.idea('c1', 'x').name, 'Del móvil');
+    b.unir([['c1', 'docs', 'x', null, futuro + 9]]);
+    eq('lo borrado en el PC se va', b.idea('c1', 'x'), null);
+    b.mover('c1', 'i1', 'c2');
+    eq('cambia de partida', [b.ideas('c1').length, b.ideas('c2').length], [0, 1]);
+    localStorage.clear();
+    Object.assign(localStorage, antes);
   }
   document.title = bad ? `${bad} MAL` : 'Todo bien';
   document.querySelector('#r').textContent = document.title + '\n\n' + out.join('\n');
