@@ -3,7 +3,7 @@ import { uid } from '../js/nucleo.js';
 import { unir, envio } from './ideas.js';
 
 // «App key» de la app creada en dropbox.com/developers. No es secreta: sin tu permiso no abre nada.
-export const APP = '';
+export const APP = 'm1o9njzb5sadocd';
 const API = 'https://api.dropboxapi.com/',
   ARCHIVOS = 'https://content.dropboxapi.com/2/files/',
   CARPETA = '/Tras la Pantalla'; // la que crea sincro.py dentro de la carpeta de la app
